@@ -1,0 +1,18 @@
+@{
+	var sectionTitle = ViewData["Section"]?.ToString() ?? "My Profile";
+	var accountRole = ViewData["AccountRole"]?.ToString() ?? "Staff";
+}
+<section class="container py-5" style="max-width: 720px;">
+	<div class="card border-0 shadow-sm">
+		<div class="card-body p-4 p-md-5">
+			<p class="text-uppercase text-secondary small mb-1">ClubNex account</p>
+			<h1 class="h3 mb-4">@sectionTitle</h1>
+			<dl class="row mb-0">
+				<dt class="col-sm-4">Display name</dt><dd class="col-sm-8">@User.Identity?.Name</dd>
+				<dt class="col-sm-4">Email</dt><dd class="col-sm-8">@User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value</dd>
+				<dt class="col-sm-4">Role</dt><dd class="col-sm-8">@accountRole</dd>
+			</dl>
+			<p class="small text-secondary mt-4 mb-0">To change account access or reset a password, contact the Super Administrator.</p>
+		</div>
+	</div>
+</section>

@@ -1,0 +1,67 @@
+@model CrmApp.Models.AccessManagementViewModel
+@{
+	ViewData["Title"] = "Users & Access";
+}
+<div class="container-fluid py-4">
+	<header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+		<div><p class="text-uppercase text-secondary small mb-1">Super Administrator · Hari</p><h1 class="h2 mb-1">Users &amp; Access</h1><p class="text-secondary mb-0">Manage accounts, roles, module visibility and login history.</p></div>
+		<a class="btn btn-primary" asp-action="CreateUser">Create user</a>
+	</header>
+	@if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+	@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+
+	<section class="card shadow-sm mb-4">
+		<div class="card-header bg-white d-flex justify-content-between align-items-center"><h2 class="h5 mb-0">User accounts</h2><span class="badge text-bg-secondary">@Model.Users.Count</span></div>
+		<div class="table-responsive"><table class="table table-hover align-middle mb-0">
+			<thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Created</th><th class="text-end">Actions</th></tr></thead><tbody>
+			@if (Model.Users.Count == 0) { <tr><td colspan="6" class="text-center text-secondary py-4">No accounts have been created.</td></tr> }
+			@foreach (var user in Model.Users)
+			{
+				<tr><td class="fw-semibold">@user.DisplayName</td><td>@user.Email</td><td>@user.RoleName</td><td><span class="badge text-bg-@(user.IsActive ? "success" : "secondary")">@(user.IsActive ? "Active" : "Inactive")</span></td><td>@user.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</td><td class="text-end"><a class="btn btn-sm btn-outline-primary" asp-action="EditUser" asp-route-id="@user.Id">Edit</a> <a class="btn btn-sm btn-outline-secondary" asp-action="UserPermissions" asp-route-id="@user.Id">Permissions</a> <a class="btn btn-sm btn-outline-secondary" asp-action="UserVenues" asp-route-id="@user.Id">Venues</a></td></tr>
+			}
+			</tbody></table></div>
+	</section>
+
+	<div class="row g-4 mb-4">
+		<section class="col-12 col-xl-7"><div class="card shadow-sm h-100">
+			<div class="card-header bg-white"><h2 class="h5 mb-0">Roles</h2></div>
+			<div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead><tr><th>Role</th><th>Status</th><th class="text-end">Access</th></tr></thead><tbody>
+				@foreach (var role in Model.Roles)
+				{
+					<tr><td>@role.Name</td><td>@(role.IsActive ? "Active" : "Inactive")</td><td class="text-end"><a class="btn btn-sm btn-outline-primary" asp-action="RolePermissions" asp-route-roleName="@role.Name">Permission matrix</a></td></tr>
+				}
+			</tbody></table></div>
+			<form asp-action="CreateRole" method="post" class="card-body border-top">
+				@Html.AntiForgeryToken()
+				<label for="roleName" class="form-label">Create additional role</label>
+				<div class="input-group"><input id="roleName" name="Name" class="form-control" maxlength="40" minlength="3" pattern="[A-Za-z][A-Za-z0-9 -]*" required /><button class="btn btn-outline-primary" type="submit">Create view-only role</button></div>
+				<div class="form-text">New roles receive view-only access to active modules. Grant access explicitly in the matrix.</div>
+			</form>
+		</div></section>
+		<section class="col-12 col-xl-5"><div class="card shadow-sm h-100">
+			<div class="card-header bg-white"><h2 class="h5 mb-0">Active modules</h2></div>
+			<div class="list-group list-group-flush">
+				@foreach (var module in Model.Modules)
+				{
+					<form asp-action="SetModuleStatus" method="post" class="list-group-item d-flex justify-content-between align-items-center gap-3">
+						@Html.AntiForgeryToken()<input type="hidden" name="slug" value="@module.Slug" /><input type="hidden" name="isActive" value="@(!module.IsActive)" />
+						<span>@module.Title <span class="small text-secondary">(@module.Slug)</span></span>
+						<button class="btn btn-sm @(module.IsActive ? "btn-success" : "btn-outline-secondary")" type="submit" aria-label="@(module.IsActive ? "Deactivate" : "Activate") @module.Title">@(module.IsActive ? "Active" : "Inactive")</button>
+					</form>
+				}
+			</div>
+			<div class="card-footer small text-secondary">Inactive modules are removed from navigation and denied by backend authorization.</div>
+		</div></section>
+	</div>
+
+	<section class="card shadow-sm">
+		<div class="card-header bg-white"><h2 class="h5 mb-0">Recent login history</h2></div>
+		<div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead><tr><th>Email</th><th>Result</th><th>IP address</th><th>Date</th></tr></thead><tbody>
+			@if (Model.LoginHistory.Count == 0) { <tr><td colspan="4" class="text-center text-secondary py-4">No login attempts recorded.</td></tr> }
+			@foreach (var login in Model.LoginHistory)
+			{
+				<tr><td>@login.Email</td><td><span class="badge text-bg-@(login.Succeeded ? "success" : "danger")">@(login.Succeeded ? "Success" : "Failed")</span></td><td>@(login.RemoteIp?.ToString() ?? "Not available")</td><td>@login.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, h:mm tt")</td></tr>
+			}
+		</tbody></table></div>
+	</section>
+</div>

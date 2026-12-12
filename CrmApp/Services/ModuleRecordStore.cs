@@ -1,139 +1,185 @@
-using System.Text.Json;
 using CrmApp.Models;
+using Npgsql;
+using NpgsqlTypes;
 
 namespace CrmApp.Services;
 
-public sealed class ModuleRecordStore(IWebHostEnvironment environment)
+public sealed class ModuleRecordStore(NpgsqlDataSource dataSource)
 {
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
-    private readonly string _filePath = Path.Combine(environment.ContentRootPath, "App_Data", "module-records.json");
-    private readonly SemaphoreSlim _gate = new(1, 1);
-
-    public async Task<IReadOnlyList<ModuleRecord>> GetAllAsync(string moduleSlug)
+    public async Task<IReadOnlyList<ModuleRecord>> GetAllAsync(
+        string moduleSlug, string? search = null, string? status = null, CancellationToken cancellationToken = default,
+        VenueAccessScope? venueScope = null)
     {
-        await _gate.WaitAsync();
-        try
+        EnsureKnownModule(moduleSlug);
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            SELECT id, name, description, status, venue, scheduled_at, amount, created_at
+            FROM clubcrm.club_module_records
+            WHERE module_slug = @module_slug
+              AND (@search IS NULL OR name ILIKE '%' || @search || '%'
+                   OR COALESCE(description, '') ILIKE '%' || @search || '%'
+                   OR COALESCE(venue, '') ILIKE '%' || @search || '%')
+              AND (@status IS NULL OR status = @status)
+              AND (@venue_restricted = false OR
+                   (module_slug = 'venues' AND name = ANY(@allowed_venues)) OR
+                   (module_slug <> 'venues' AND venue = ANY(@allowed_venues)))
+            ORDER BY created_at DESC;
+            """, connection);
+        command.Parameters.AddWithValue("module_slug", moduleSlug);
+        command.Parameters.AddWithValue("search", NpgsqlDbType.Varchar, (object?)NormalizeFilter(search) ?? DBNull.Value);
+        command.Parameters.AddWithValue("status", NpgsqlDbType.Varchar, (object?)NormalizeFilter(status) ?? DBNull.Value);
+        AddVenueScopeParameters(command, venueScope);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var records = new List<ModuleRecord>();
+        while (await reader.ReadAsync(cancellationToken))
         {
-            var data = await LoadAsync();
-            return data[moduleSlug].OrderByDescending(record => record.CreatedAt).ToList();
+            records.Add(ReadRecord(reader));
         }
-        finally
+
+        return records;
+    }
+
+    public async Task<long> CountAsync(string moduleSlug, CancellationToken cancellationToken = default, VenueAccessScope? venueScope = null)
+    {
+        EnsureKnownModule(moduleSlug);
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            SELECT count(*) FROM clubcrm.club_module_records
+            WHERE module_slug = @module_slug
+              AND (@venue_restricted = false OR
+                   (module_slug = 'venues' AND name = ANY(@allowed_venues)) OR
+                   (module_slug <> 'venues' AND venue = ANY(@allowed_venues)));
+            """, connection);
+        command.Parameters.AddWithValue("module_slug", moduleSlug);
+        AddVenueScopeParameters(command, venueScope);
+        return (long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L);
+    }
+
+    public async Task<ModuleRecord?> GetAsync(string moduleSlug, Guid id, CancellationToken cancellationToken = default, VenueAccessScope? venueScope = null)
+    {
+        EnsureKnownModule(moduleSlug);
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            SELECT id, name, description, status, venue, scheduled_at, amount, created_at
+            FROM clubcrm.club_module_records
+            WHERE module_slug = @module_slug AND id = @id
+              AND (@venue_restricted = false OR
+                   (module_slug = 'venues' AND name = ANY(@allowed_venues)) OR
+                   (module_slug <> 'venues' AND venue = ANY(@allowed_venues)));
+            """, connection);
+        command.Parameters.AddWithValue("module_slug", moduleSlug);
+        command.Parameters.AddWithValue("id", id);
+        AddVenueScopeParameters(command, venueScope);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        return await reader.ReadAsync(cancellationToken) ? ReadRecord(reader) : null;
+    }
+
+    public async Task AddAsync(string moduleSlug, ModuleRecord record, CancellationToken cancellationToken = default, VenueAccessScope? venueScope = null)
+    {
+        EnsureKnownModule(moduleSlug);
+        EnsureRecordWithinVenueScope(moduleSlug, record, venueScope);
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        record.Id = Guid.NewGuid();
+        record.CreatedAt = DateTimeOffset.UtcNow;
+        await using var command = new NpgsqlCommand("""
+            INSERT INTO clubcrm.club_module_records
+                (id, module_slug, name, description, status, venue, scheduled_at, amount, fields, created_at)
+            VALUES (@id, @module_slug, @name, @description, @status, @venue, @scheduled_at, @amount, '{}'::jsonb, @created_at);
+            """, connection);
+        AddRecordParameters(command, moduleSlug, record);
+        command.Parameters.AddWithValue("created_at", record.CreatedAt);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task<bool> UpdateAsync(string moduleSlug, ModuleRecord record, CancellationToken cancellationToken = default, VenueAccessScope? venueScope = null)
+    {
+        EnsureKnownModule(moduleSlug);
+        EnsureRecordWithinVenueScope(moduleSlug, record, venueScope);
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            UPDATE clubcrm.club_module_records
+            SET name = @name, description = @description, status = @status, venue = @venue,
+                scheduled_at = @scheduled_at, amount = @amount, updated_at = now()
+            WHERE module_slug = @module_slug AND id = @id
+              AND (@venue_restricted = false OR
+                   (module_slug = 'venues' AND name = ANY(@allowed_venues)) OR
+                   (module_slug <> 'venues' AND venue = ANY(@allowed_venues)));
+            """, connection);
+        AddRecordParameters(command, moduleSlug, record);
+        AddVenueScopeParameters(command, venueScope);
+        return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
+    }
+
+    public async Task<bool> DeleteAsync(string moduleSlug, Guid id, CancellationToken cancellationToken = default, VenueAccessScope? venueScope = null)
+    {
+        EnsureKnownModule(moduleSlug);
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            DELETE FROM clubcrm.club_module_records
+            WHERE module_slug = @module_slug AND id = @id
+              AND (@venue_restricted = false OR
+                   (module_slug = 'venues' AND name = ANY(@allowed_venues)) OR
+                   (module_slug <> 'venues' AND venue = ANY(@allowed_venues)));
+            """, connection);
+        command.Parameters.AddWithValue("module_slug", moduleSlug);
+        command.Parameters.AddWithValue("id", id);
+        AddVenueScopeParameters(command, venueScope);
+        return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
+    }
+
+    private static void EnsureKnownModule(string moduleSlug)
+    {
+        if (ClubModuleCatalog.Find(moduleSlug) is null)
         {
-            _gate.Release();
+            throw new ArgumentOutOfRangeException(nameof(moduleSlug), moduleSlug, "Unknown CRM module.");
         }
     }
 
-    public async Task<ModuleRecord?> GetAsync(string moduleSlug, Guid id)
+    private static string? NormalizeFilter(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static void AddVenueScopeParameters(NpgsqlCommand command, VenueAccessScope? venueScope)
     {
-        await _gate.WaitAsync();
-        try
+        command.Parameters.AddWithValue("venue_restricted", venueScope?.IsRestricted ?? false);
+        command.Parameters.AddWithValue("allowed_venues", NpgsqlDbType.Array | NpgsqlDbType.Varchar,
+            venueScope?.AllowedVenueNames.ToArray() ?? []);
+    }
+
+    private static void EnsureRecordWithinVenueScope(string moduleSlug, ModuleRecord record, VenueAccessScope? venueScope)
+    {
+        if (venueScope is not { IsRestricted: true })
         {
-            var data = await LoadAsync();
-            return data[moduleSlug].FirstOrDefault(record => record.Id == id);
+            return;
         }
-        finally
+
+        var venueName = moduleSlug == "venues" ? record.Name : record.Venue;
+        if (string.IsNullOrWhiteSpace(venueName) ||
+            !venueScope.AllowedVenueNames.Contains(venueName, StringComparer.OrdinalIgnoreCase))
         {
-            _gate.Release();
+            throw new InvalidOperationException("This account cannot create or change records for the selected venue.");
         }
     }
 
-    public async Task AddAsync(string moduleSlug, ModuleRecord record)
+    private static void AddRecordParameters(NpgsqlCommand command, string moduleSlug, ModuleRecord record)
     {
-        await _gate.WaitAsync();
-        try
-        {
-            var data = await LoadAsync();
-            record.Id = Guid.NewGuid();
-            record.CreatedAt = DateTimeOffset.UtcNow;
-            data[moduleSlug].Add(record);
-            await SaveAsync(data);
-        }
-        finally
-        {
-            _gate.Release();
-        }
+        command.Parameters.AddWithValue("id", record.Id);
+        command.Parameters.AddWithValue("module_slug", moduleSlug);
+        command.Parameters.AddWithValue("name", record.Name.Trim());
+        command.Parameters.AddWithValue("description", NpgsqlDbType.Varchar, (object?)record.Description ?? DBNull.Value);
+        command.Parameters.AddWithValue("status", record.Status);
+        command.Parameters.AddWithValue("venue", NpgsqlDbType.Varchar, (object?)record.Venue ?? DBNull.Value);
+        command.Parameters.AddWithValue("scheduled_at", NpgsqlDbType.TimestampTz, (object?)record.ScheduledAt?.ToUniversalTime() ?? DBNull.Value);
+        command.Parameters.AddWithValue("amount", NpgsqlDbType.Numeric, (object?)record.Amount ?? DBNull.Value);
     }
 
-    public async Task<bool> UpdateAsync(string moduleSlug, ModuleRecord record)
+    private static ModuleRecord ReadRecord(NpgsqlDataReader reader) => new()
     {
-        await _gate.WaitAsync();
-        try
-        {
-            var data = await LoadAsync();
-            var records = data[moduleSlug];
-            var index = records.FindIndex(existing => existing.Id == record.Id);
-            if (index < 0)
-            {
-                return false;
-            }
-
-            record.CreatedAt = records[index].CreatedAt;
-            records[index] = record;
-            await SaveAsync(data);
-            return true;
-        }
-        finally
-        {
-            _gate.Release();
-        }
-    }
-
-    public async Task<bool> DeleteAsync(string moduleSlug, Guid id)
-    {
-        await _gate.WaitAsync();
-        try
-        {
-            var data = await LoadAsync();
-            if (data[moduleSlug].RemoveAll(record => record.Id == id) != 1)
-            {
-                return false;
-            }
-
-            await SaveAsync(data);
-            return true;
-        }
-        finally
-        {
-            _gate.Release();
-        }
-    }
-
-    private async Task<Dictionary<string, List<ModuleRecord>>> LoadAsync()
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
-        if (!File.Exists(_filePath))
-        {
-            var seeded = ClubModuleCatalog.All.ToDictionary(
-                module => module.Slug,
-                module => module.SampleRecords.Select(CloneSeed).ToList());
-            await SaveAsync(seeded);
-            return seeded;
-        }
-
-        await using var stream = File.OpenRead(_filePath);
-        var saved = await JsonSerializer.DeserializeAsync<Dictionary<string, List<ModuleRecord>>>(stream, JsonOptions) ?? [];
-        foreach (var module in ClubModuleCatalog.All)
-        {
-            saved.TryAdd(module.Slug, []);
-        }
-
-        return saved;
-    }
-
-    private async Task SaveAsync(Dictionary<string, List<ModuleRecord>> records)
-    {
-        await using var stream = File.Create(_filePath);
-        await JsonSerializer.SerializeAsync(stream, records, JsonOptions);
-    }
-
-    private static ModuleRecord CloneSeed(ModuleRecord record) => new()
-    {
-        Name = record.Name,
-        Description = record.Description,
-        Status = record.Status,
-        Venue = record.Venue,
-        ScheduledAt = record.ScheduledAt,
-        Amount = record.Amount,
-        CreatedAt = record.CreatedAt
+        Id = reader.GetGuid(0),
+        Name = reader.GetString(1),
+        Description = reader.IsDBNull(2) ? null : reader.GetString(2),
+        Status = reader.GetString(3),
+        Venue = reader.IsDBNull(4) ? null : reader.GetString(4),
+        ScheduledAt = reader.IsDBNull(5) ? null : reader.GetFieldValue<DateTimeOffset>(5),
+        Amount = reader.IsDBNull(6) ? null : reader.GetDecimal(6),
+        CreatedAt = reader.GetFieldValue<DateTimeOffset>(7)
     };
 }

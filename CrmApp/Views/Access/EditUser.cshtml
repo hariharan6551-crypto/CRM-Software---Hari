@@ -1,0 +1,28 @@
+@model CrmApp.Models.EditUserModel
+@{
+	ViewData["Title"] = "Edit user";
+	var roles = ViewBag.Roles as IEnumerable<string> ?? [];
+}
+<div class="container py-4" style="max-width: 760px;">
+	<a asp-action="Index" class="small">&larr; Users &amp; Access</a>
+	<h1 class="h2 mt-3">Edit user</h1>
+	@if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+	@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+	<div asp-validation-summary="ModelOnly" class="text-danger mb-3" role="alert"></div>
+	<form asp-action="EditUser" method="post" class="card shadow-sm mb-4"><div class="card-body p-4">
+		@Html.AntiForgeryToken()<input asp-for="Id" type="hidden" />
+		<div class="mb-3"><label asp-for="DisplayName" class="form-label"></label><input asp-for="DisplayName" class="form-control" /><span asp-validation-for="DisplayName" class="text-danger"></span></div>
+		<div class="mb-3"><label asp-for="Email" class="form-label"></label><input asp-for="Email" class="form-control" autocomplete="username" /><span asp-validation-for="Email" class="text-danger"></span></div>
+		<div class="mb-3"><label asp-for="RoleName" class="form-label"></label><select asp-for="RoleName" class="form-select"><option value="">Choose a role</option>@foreach (var role in roles) { <option value="@role">@role</option> }</select><span asp-validation-for="RoleName" class="text-danger"></span></div>
+		<div class="form-check mb-3"><input asp-for="IsActive" class="form-check-input" /><label asp-for="IsActive" class="form-check-label"></label></div>
+		<p class="small text-secondary">Hari's Super Administrator account cannot be renamed, deactivated or demoted. Accounts are deactivated, not deleted, to preserve audit history.</p>
+		<button type="submit" class="btn btn-primary">Save user</button>
+	</div></form>
+	<form asp-action="ResetPassword" method="post" class="card shadow-sm"><div class="card-body p-4">
+		@Html.AntiForgeryToken()<input type="hidden" name="UserId" value="@Model.Id" />
+		<h2 class="h5">Reset password</h2>
+		<div class="mb-3"><label for="Password" class="form-label">New password (at least 12 characters)</label><input id="Password" name="Password" type="password" class="form-control" autocomplete="new-password" minlength="12" maxlength="128" required /></div>
+		<div class="mb-3"><label for="ConfirmPassword" class="form-label">Confirm new password</label><input id="ConfirmPassword" name="ConfirmPassword" type="password" class="form-control" autocomplete="new-password" minlength="12" maxlength="128" required /></div>
+		<button type="submit" class="btn btn-outline-primary">Reset password</button>
+	</div></form>
+</div>

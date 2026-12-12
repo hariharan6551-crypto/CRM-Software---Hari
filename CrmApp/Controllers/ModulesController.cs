@@ -5,10 +5,10 @@ using Microsoft.AspNetCore.Mvc;
 namespace CrmApp.Controllers;
 
 [Route("modules/{moduleSlug}")]
-public sealed class ModulesController(ModuleRecordStore recordStore) : Controller
+public sealed class ModulesController(ModuleRecordStore recordStore, AccessControlStore accessControlStore) : Controller
 {
     [HttpGet("")]
-    public async Task<IActionResult> Index(string moduleSlug, string? search, string? status)
+    public async Task<IActionResult> Index(string moduleSlug, string? search, string? status, CancellationToken cancellationToken)
     {
         var module = ClubModuleCatalog.Find(moduleSlug);
         if (module is null)
@@ -16,25 +16,13 @@ public sealed class ModulesController(ModuleRecordStore recordStore) : Controlle
             return NotFound();
         }
 
-        var records = await recordStore.GetAllAsync(module.Slug);
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            records = records.Where(record =>
-                record.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                (record.Description?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                (record.Venue?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)).ToList();
-        }
-
-        if (!string.IsNullOrWhiteSpace(status))
-        {
-            records = records.Where(record => string.Equals(record.Status, status, StringComparison.OrdinalIgnoreCase)).ToList();
-        }
-
+        var venueScope = await GetVenueScopeAsync(cancellationToken);
+        var records = await recordStore.GetAllAsync(module.Slug, search, status, cancellationToken, venueScope);
         ViewBag.Module = module;
         ViewBag.ActiveModuleSlug = module.Slug;
         ViewBag.Search = search;
         ViewBag.StatusFilter = status;
-        ViewBag.TotalRecords = (await recordStore.GetAllAsync(module.Slug)).Count;
+        ViewBag.TotalRecords = await recordStore.CountAsync(module.Slug, cancellationToken, venueScope);
         return View(records);
     }
 
@@ -53,7 +41,7 @@ public sealed class ModulesController(ModuleRecordStore recordStore) : Controlle
 
     [HttpPost("create")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(string moduleSlug, ModuleRecord record)
+    public async Task<IActionResult> Create(string moduleSlug, ModuleRecord record, CancellationToken cancellationToken)
     {
         var module = ClubModuleCatalog.Find(moduleSlug);
         if (module is null)
@@ -68,13 +56,23 @@ public sealed class ModulesController(ModuleRecordStore recordStore) : Controlle
             return View(record);
         }
 
-        await recordStore.AddAsync(module.Slug, record);
+        try
+        {
+            await recordStore.AddAsync(module.Slug, record, cancellationToken, await GetVenueScopeAsync(cancellationToken));
+        }
+        catch (InvalidOperationException exception)
+        {
+            ModelState.AddModelError(nameof(record.Venue), exception.Message);
+            PrepareForm(module);
+            return View(record);
+        }
+
         TempData["Success"] = $"{module.Title} record created.";
         return RedirectToAction(nameof(Index), new { moduleSlug = module.Slug });
     }
 
     [HttpGet("edit/{id:guid}")]
-    public async Task<IActionResult> Edit(string moduleSlug, Guid id)
+    public async Task<IActionResult> Edit(string moduleSlug, Guid id, CancellationToken cancellationToken)
     {
         var module = ClubModuleCatalog.Find(moduleSlug);
         if (module is null)
@@ -82,7 +80,7 @@ public sealed class ModulesController(ModuleRecordStore recordStore) : Controlle
             return NotFound();
         }
 
-        var record = await recordStore.GetAsync(module.Slug, id);
+        var record = await recordStore.GetAsync(module.Slug, id, cancellationToken, await GetVenueScopeAsync(cancellationToken));
         if (record is null)
         {
             return NotFound();
@@ -94,7 +92,7 @@ public sealed class ModulesController(ModuleRecordStore recordStore) : Controlle
 
     [HttpPost("edit/{id:guid}")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(string moduleSlug, Guid id, ModuleRecord record)
+    public async Task<IActionResult> Edit(string moduleSlug, Guid id, ModuleRecord record, CancellationToken cancellationToken)
     {
         var module = ClubModuleCatalog.Find(moduleSlug);
         if (module is null)
@@ -114,9 +112,18 @@ public sealed class ModulesController(ModuleRecordStore recordStore) : Controlle
             return View(record);
         }
 
-        if (!await recordStore.UpdateAsync(module.Slug, record))
+        try
         {
-            return NotFound();
+            if (!await recordStore.UpdateAsync(module.Slug, record, cancellationToken, await GetVenueScopeAsync(cancellationToken)))
+            {
+                return NotFound();
+            }
+        }
+        catch (InvalidOperationException exception)
+        {
+            ModelState.AddModelError(nameof(record.Venue), exception.Message);
+            PrepareForm(module);
+            return View(record);
         }
 
         TempData["Success"] = $"{module.Title} record updated.";
@@ -125,7 +132,7 @@ public sealed class ModulesController(ModuleRecordStore recordStore) : Controlle
 
     [HttpPost("delete/{id:guid}")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Delete(string moduleSlug, Guid id)
+    public async Task<IActionResult> Delete(string moduleSlug, Guid id, CancellationToken cancellationToken)
     {
         var module = ClubModuleCatalog.Find(moduleSlug);
         if (module is null)
@@ -133,13 +140,19 @@ public sealed class ModulesController(ModuleRecordStore recordStore) : Controlle
             return NotFound();
         }
 
-        if (!await recordStore.DeleteAsync(module.Slug, id))
+        if (!await recordStore.DeleteAsync(module.Slug, id, cancellationToken, await GetVenueScopeAsync(cancellationToken)))
         {
             return NotFound();
         }
 
         TempData["Success"] = $"{module.Title} record deleted.";
         return RedirectToAction(nameof(Index), new { moduleSlug = module.Slug });
+    }
+
+    private Task<VenueAccessScope> GetVenueScopeAsync(CancellationToken cancellationToken)
+    {
+        var userId = Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
+        return accessControlStore.GetVenueScopeAsync(userId, cancellationToken);
     }
 
     private void PrepareForm(ClubModuleDefinition module)

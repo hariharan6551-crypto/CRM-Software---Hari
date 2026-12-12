@@ -1,0 +1,27 @@
+@model CrmApp.Models.RolePermissionMatrixModel
+@{
+	ViewData["Title"] = "Role permission matrix";
+	var isAdministratorRole = Model.RoleName is "Super Administrator" or "Administrator";
+}
+<div class="container-fluid py-4">
+	<a asp-action="Index" class="small">&larr; Users &amp; Access</a>
+	<header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3 mb-4"><div><p class="text-uppercase text-secondary small mb-1">Role-based access</p><h1 class="h2 mb-0">@Model.RoleName permissions</h1></div></header>
+	@if (!ViewData.ModelState.IsValid) { <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div> }
+	<div class="alert alert-info">Only Administrator roles can perform create, edit, delete, approve, export or manage actions. All other roles are limited to view access even if a permission is submitted directly.</div>
+	<form asp-action="RolePermissions" method="post">
+		@Html.AntiForgeryToken()<input asp-for="RoleName" type="hidden" />
+		<div class="row g-3">
+		@foreach (var group in Model.Permissions.GroupBy(permission => new { permission.ModuleSlug, permission.ModuleTitle }))
+		{
+			<section class="col-12 col-md-6 col-xl-4"><div class="card h-100 shadow-sm"><div class="card-header bg-white fw-semibold">@group.Key.ModuleTitle</div><div class="card-body">
+				@foreach (var permission in group)
+				{
+					var restrictedAction = permission.Action is "create" or "edit" or "delete" or "approve" or "export" or "manage";
+					<div class="form-check"><input class="form-check-input" type="checkbox" name="PermissionCodes" value="@permission.Code" id="@permission.Code" checked="@(Model.PermissionCodes.Contains(permission.Code) || (!Context.Request.HasFormContentType && permission.IsGranted))" disabled="@(restrictedAction && !isAdministratorRole)" /><label class="form-check-label" for="@permission.Code">@permission.Action</label></div>
+				}
+			</div></div></section>
+		}
+		</div>
+		<div class="d-flex gap-2 mt-4"><button type="submit" class="btn btn-primary">Save permission matrix</button><a asp-action="Index" class="btn btn-outline-secondary">Cancel</a></div>
+	</form>
+</div>

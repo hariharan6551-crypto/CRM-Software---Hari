@@ -1,0 +1,42 @@
+@model LoginModel
+@{
+	ViewData["Title"] = "Sign in";
+}
+<section class="clubnex-auth">
+	<div class="auth-glow auth-glow-one"></div>
+	<div class="auth-glow auth-glow-two"></div>
+	<button type="button" class="auth-theme" id="authTheme" aria-label="Toggle high contrast"><span>◐</span></button>
+	<div class="auth-card">
+		<div class="auth-mark" aria-hidden="true"><span></span></div>
+		<div class="auth-heading"><h1>Welcome Back</h1><p>Sign in to continue</p></div>
+		@if (TempData["AccountMessage"] is string message)
+		{
+			<div class="auth-message" role="status">@message</div>
+		}
+		<div asp-validation-summary="ModelOnly" class="auth-message auth-message-error" role="alert"></div>
+		<form asp-action="Login" method="post" class="auth-form">
+			@Html.AntiForgeryToken()
+			<input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
+			<div class="auth-field">
+				<span class="auth-field-icon" aria-hidden="true">◎</span>
+				<label asp-for="Username" class="visually-hidden"></label>
+				<input asp-for="Username" autocomplete="username" placeholder="Username or Email" autofocus />
+				<span asp-validation-for="Username" class="auth-validation"></span>
+			</div>
+			<div class="auth-field">
+				<span class="auth-field-icon" aria-hidden="true">▣</span>
+				<label asp-for="Password" class="visually-hidden"></label>
+				<input asp-for="Password" autocomplete="current-password" placeholder="Password" />
+				<button type="button" class="password-toggle" id="passwordToggle" aria-label="Show password">◉</button>
+				<span asp-validation-for="Password" class="auth-validation"></span>
+			</div>
+			<div class="auth-options">
+				<label class="remember-option"><input asp-for="RememberMe" type="checkbox" /><span>Remember Me</span></label>
+				<a asp-action="Setup" class="auth-link">Need setup?</a>
+			</div>
+			<button type="submit" class="auth-submit"><span>Login</span><b aria-hidden="true">→</b></button>
+		</form>
+		<div class="auth-footer"><span>PLAY · CONNECT · BELONG</span></div>
+	</div>
+</section>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

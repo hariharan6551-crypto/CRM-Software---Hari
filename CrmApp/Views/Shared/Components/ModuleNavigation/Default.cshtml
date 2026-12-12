@@ -1,0 +1,42 @@
+@model IReadOnlyList<CrmApp.Models.NavigationModule>
+@{
+	var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+	var currentModule = ViewContext.RouteData.Values["moduleSlug"]?.ToString();
+	var icons = new Dictionary<string, string>(StringComparer.Ordinal)
+	{
+		["dashboard"] = "⌂", ["organization"] = "♧", ["venues"] = "▣", ["members"] = "♟",
+		["memberships"] = "▤", ["gaming-stations"] = "🎮", ["bookings"] = "▣",
+		["gaming-sessions"] = "◷", ["tickets-events"] = "▧", ["rewards"] = "✦",
+		["promotions"] = "♢", ["campaigns"] = "➤", ["payments-finance"] = "＄",
+		["customer-support"] = "☏", ["employees"] = "♙", ["reports-analytics"] = "▥",
+		["website-cms"] = "▣", ["users-access"] = "♙", ["settings"] = "⚙"
+	};
+}
+@foreach (var module in Model)
+{
+	var active = module.Slug switch
+	{
+		"dashboard" => currentController == "Home",
+		"members" => currentController is "Contacts" or "Gamers",
+		"users-access" => currentController == "Access",
+		_ => string.Equals(currentModule, module.Slug, StringComparison.OrdinalIgnoreCase)
+	};
+	var icon = icons.TryGetValue(module.Slug, out var value) ? value : "•";
+	if (module.Slug == "dashboard")
+	{
+		<a class="sidebar-link @(active ? "active" : "")" asp-controller="Home" asp-action="Index"><span>@icon</span>@module.Title</a>
+	}
+	else if (module.Slug == "members")
+	{
+		<a class="sidebar-link @(active ? "active" : "")" asp-controller="Contacts" asp-action="Index"><span>@icon</span>@module.Title</a>
+			<a class="sidebar-link @(currentController == "Gamers" ? "active" : "")" asp-controller="Gamers" asp-action="Index"><span>🧪</span>TEST Gamers</a>
+	}
+	else if (module.Slug == "users-access")
+	{
+		<a class="sidebar-link @(active ? "active" : "")" asp-controller="Access" asp-action="Index"><span>@icon</span>@module.Title</a>
+	}
+	else
+	{
+		<a class="sidebar-link @(active ? "active" : "")" asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="@module.Slug"><span>@icon</span>@module.Title</a>
+	}
+}

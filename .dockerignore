@@ -1,0 +1,9 @@
+.git
+.vs
+**/bin
+**/obj
+**/node_modules
+**/App_Data
+**/.env
+**/.env.*
+**/appsettings.*.json

@@ -1,0 +1,20 @@
+@model CrmApp.Models.CreateUserModel
+@{
+	ViewData["Title"] = "Create user";
+	var roles = ViewBag.Roles as IEnumerable<string> ?? [];
+}
+<div class="container py-4" style="max-width: 760px;">
+	<a asp-action="Index" class="small">&larr; Users &amp; Access</a>
+	<h1 class="h2 mt-3">Create user</h1>
+	<div asp-validation-summary="ModelOnly" class="text-danger mb-3" role="alert"></div>
+	<form asp-action="CreateUser" method="post" class="card shadow-sm"><div class="card-body p-4">
+		@Html.AntiForgeryToken()
+		<div class="mb-3"><label asp-for="DisplayName" class="form-label"></label><input asp-for="DisplayName" class="form-control" autocomplete="name" /><span asp-validation-for="DisplayName" class="text-danger"></span></div>
+		<div class="mb-3"><label asp-for="Email" class="form-label"></label><input asp-for="Email" class="form-control" autocomplete="username" /><span asp-validation-for="Email" class="text-danger"></span></div>
+		<div class="mb-3"><label asp-for="RoleName" class="form-label"></label><select asp-for="RoleName" class="form-select"><option value="">Choose a role</option>@foreach (var role in roles) { <option value="@role">@role</option> }</select><span asp-validation-for="RoleName" class="text-danger"></span></div>
+		<div class="mb-3"><label asp-for="Password" class="form-label"></label><input asp-for="Password" class="form-control" autocomplete="new-password" /><span asp-validation-for="Password" class="text-danger"></span></div>
+		<div class="mb-3"><label asp-for="ConfirmPassword" class="form-label"></label><input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" /><span asp-validation-for="ConfirmPassword" class="text-danger"></span></div>
+		<p class="small text-secondary">Passwords are hashed with ASP.NET Core Identity before storage. Super Administrator access is reserved for Hari.</p>
+		<button type="submit" class="btn btn-primary">Create account</button>
+	</div></form>
+</div>

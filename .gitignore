@@ -3,6 +3,18 @@
 ##
 ## Get latest from https://github.com/github/gitignore/blob/master/VisualStudio.gitignore
 
+# Local secrets and database exports
+.env
+.env.*
+!.env.example
+**/appsettings.Local.json
+*.db
+*.sqlite
+*.dump
+*.backup
+*.bak
+*.sql.gz
+
 # User-specific files
 *.rsuser
 *.suo

@@ -713,9 +713,15 @@ a {
 .assistant-prompt { display: flex; width: 100%; min-height: 39px; align-items: center; gap: 8px; margin: 3px 0; padding: 6px 9px; border: 1px solid #d8eff1; border-radius: 23px; color: #254667; background: #f8ffff; font-size: 9px; text-align: left; }
 .assistant-prompt:hover { border-color: #76ddcb; background: #effffc; }
 .assistant-prompt span { color: #078be7; font-size: 16px; }
-.assistant-response { width: 100%; margin-top: 6px; padding: 7px; border-radius: 8px; color: #365574; background: #e9f8f6; font-size: 8px; text-align: left; }
+.assistant-history { display: flex; width: 100%; max-height: 180px; flex-direction: column; gap: 5px; overflow-y: auto; margin-top: 4px; }
+.assistant-message { width: 100%; padding: 7px; border-radius: 8px; font-size: 8px; line-height: 1.4; text-align: left; overflow-wrap: anywhere; }
+.assistant-response { color: #365574; background: #e9f8f6; }
+.assistant-user-message { align-self: flex-end; color: #164879; background: #e9f1ff; }
+.assistant-error-message { color: #842029; background: #f8d7da; }
 .assistant-response:empty { display: none; }
 .assistant-input { display: flex; width: 100%; min-height: 48px; align-items: center; gap: 5px; margin-top: 12px; padding: 5px; border: 1px solid #c8d9eb; border-radius: 10px; background: #fff; }
+.assistant-input button:disabled { opacity: .55; cursor: wait; }
+.assistant-prompt { cursor: pointer; font-family: inherit; }
 .assistant-input input { min-width: 0; flex: 1; border: 0; outline: 0; color: #304968; font-size: 8px; }
 .assistant-input input::placeholder { color: #7d8ba0; }
 .assistant-input button { width: 27px; height: 27px; border: 0; border-radius: 7px; color: white; background: #00a987; }
