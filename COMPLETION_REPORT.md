@@ -49,7 +49,7 @@ Report date: 2026-12-12
 
 ## Repository and deployment limitation
 
-The local work is on `master`; push/deployment was attempted after the latest changes were verified. GitHub authentication is not available in this session. The Vercel CLI is not installed, there is no linked `.vercel` project or Vercel token, and only local PostgreSQL credentials are configured. The deployment template uses a container, but Docker is not installed; Vercel can build the container remotely once the project is authenticated and configured. The local database at `127.0.0.1` is not reachable by a public Vercel service. Do not expose this development database; provision hosted PostgreSQL with TLS and configure production environment secrets before deploying. No public deployment URL exists. The GitHub remote is `https://github.com/hariharan6551-crypto/CRM-Software---Hari.git`.
+The latest verified changes are committed locally on `master` as `cac9a78`. A GitHub push was attempted and failed because no interactive authentication is available (`fatal: unable to get password from user`). Vercel deployment was not started: the CLI is not installed, no `.vercel` project or token is configured, and the only database credentials available are for local PostgreSQL. The deployment template uses a container, but Docker is not installed; Vercel can build it remotely once the project is authenticated and configured. The local database at `127.0.0.1` is not reachable by a public Vercel service. Do not expose this development database; provision hosted PostgreSQL with TLS and configure production environment secrets before deploying. No public deployment URL exists. The GitHub remote is `https://github.com/hariharan6551-crypto/CRM-Software---Hari.git`.
 
 ## Production limitation
 
