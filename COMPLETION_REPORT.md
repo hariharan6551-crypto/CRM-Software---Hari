@@ -20,6 +20,10 @@ Report date: 2026-12-12
 - Gamers UI: `/Gamers` with database pagination, search, city/tier/renewal filtering and profile actions.
 - Mutation workflows: renewal, configurable point/tier updates, ticket updates and notification preferences use PostgreSQL transactions and idempotency keys.
 - Test isolation: every generated record has `record_status='TEST'`; no genuine customer identity was fabricated or imported.
+- Premium login UI: isolated ClubNex authentication screen with username/email input, password visibility control, remember-me and high-contrast toggle.
+- Authentication verified: username `hari` plus the configured password returned HTTP 302 to `/`, dashboard HTTP 200 and `/Gamers` HTTP 200.
+- Negative authentication verified: a wrong password stayed at `/Account/Login` HTTP 200 and could not open `/` (HTTP 302 to login).
+- Hari account: active `Super Administrator`, stored in PostgreSQL with an ASP.NET identity password hash; plaintext password is not stored in source or Git.
 
 ## Implementation status
 
@@ -27,9 +31,9 @@ Report date: 2026-12-12
 - Partially completed: full operational CRM workflows, reporting, payments, tickets and external integrations.
 - Pending: production hosting, GitHub push, Vercel deployment, production database provisioning, backup/restore acceptance, verified payment sandbox, full end-to-end role testing and final production security testing.
 
-## Deployment limitation
+## Repository and deployment limitation
 
-Git is not available in the current shell and authenticated GitHub/Vercel/Docker access is unavailable. Therefore no GitHub push or deployed public URL can be truthfully claimed.
+The project is committed locally to Git commit `5e03d90`. GitHub push is blocked because no GitHub credentials are available to the Git credential prompt in this environment. Docker and Vercel CLIs or authenticated credentials are also unavailable. Therefore no remote repository push or deployed public URL can be truthfully claimed. The existing GitHub remote is `https://github.com/hariharan6551-crypto/CRM-Software---Hari.git`.
 
 ## Production limitation
 
