@@ -71,6 +71,7 @@ public sealed class PermissionAuthorizationFilter(AccessControlStore accessContr
             return action switch
             {
                 "Index" => ("members", "view"),
+                "Export" => ("members", "export"),
                 "Create" => ("members", "create"),
                 "Edit" => ("members", "edit"),
                 "Delete" => ("members", "delete"),

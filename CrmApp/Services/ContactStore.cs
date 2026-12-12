@@ -51,6 +51,72 @@ public sealed class ContactStore(NpgsqlDataSource dataSource)
         return contacts;
     }
 
+    public async Task<IReadOnlyList<MemberExportRecord>> GetExportRecordsAsync(
+        string? search, CancellationToken cancellationToken = default)
+    {
+        var normalizedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            SELECT member.member_number, member.full_name, member.email, member.company, member.phone,
+                   member.address_line_1, member.address_line_2, member.city, member.state_province,
+                   member.postal_code, member.country_code, member.birthday, member.gamer_pass_card,
+                   member.card_created_date, member.gaming_tier, member.enable_sms, member.enable_email,
+                   member.enable_push, member.enable_door_access, member.notes, member.created_at
+            FROM clubcrm.members AS member
+            WHERE member.record_status = 'LIVE'
+              AND (@search IS NULL
+                   OR position(lower(@search) in lower(member.full_name)) > 0
+                   OR position(lower(@search) in lower(COALESCE(member.email, ''))) > 0
+                   OR position(lower(@search) in lower(COALESCE(member.phone, ''))) > 0
+                   OR position(lower(@search) in lower(COALESCE(member.company, ''))) > 0)
+            ORDER BY member.created_at DESC, member.member_number;
+            """, connection);
+        command.Parameters.AddWithValue("search", NpgsqlDbType.Varchar, (object?)normalizedSearch ?? DBNull.Value);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var records = new List<MemberExportRecord>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            records.Add(new MemberExportRecord(
+                reader.GetString(0), reader.GetString(1),
+                reader.IsDBNull(2) ? null : reader.GetString(2),
+                reader.IsDBNull(3) ? null : reader.GetString(3),
+                reader.IsDBNull(4) ? null : reader.GetString(4),
+                reader.IsDBNull(5) ? string.Empty : reader.GetString(5),
+                reader.IsDBNull(6) ? null : reader.GetString(6),
+                reader.IsDBNull(7) ? string.Empty : reader.GetString(7),
+                reader.IsDBNull(8) ? string.Empty : reader.GetString(8),
+                reader.IsDBNull(9) ? null : reader.GetString(9),
+                reader.IsDBNull(10) ? string.Empty : reader.GetString(10).Trim(),
+                reader.IsDBNull(11) ? null : reader.GetFieldValue<DateOnly>(11),
+                reader.IsDBNull(12) ? null : reader.GetString(12),
+                reader.IsDBNull(13) ? null : reader.GetFieldValue<DateOnly>(13),
+                reader.IsDBNull(14) ? null : reader.GetString(14),
+                reader.GetBoolean(15), reader.GetBoolean(16), reader.GetBoolean(17), reader.GetBoolean(18),
+                reader.IsDBNull(19) ? null : reader.GetString(19),
+                reader.GetFieldValue<DateTimeOffset>(20)));
+        }
+
+        return records;
+    }
+
+    public async Task RecordMemberExportAsync(Guid actorId, int recordCount, bool searchApplied,
+        CancellationToken cancellationToken = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            INSERT INTO clubcrm.audit_logs (table_name, record_id, operation, data)
+            VALUES ('members-export', NULL, 'EXPORT',
+                    jsonb_build_object('actor_user_id', @actor_id, 'record_count', @record_count,
+                                       'search_filter_applied', @search_applied));
+            """, connection, transaction);
+        command.Parameters.AddWithValue("actor_id", actorId);
+        command.Parameters.AddWithValue("record_count", recordCount);
+        command.Parameters.AddWithValue("search_applied", searchApplied);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
     public async Task<Contact?> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);

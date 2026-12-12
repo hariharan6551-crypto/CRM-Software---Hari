@@ -77,3 +77,26 @@ public sealed class Contact
     public long TotalETickets { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
+
+public sealed record MemberExportRecord(
+    string MemberNumber,
+    string FullName,
+    string? Email,
+    string? Company,
+    string? Phone,
+    string AddressLine1,
+    string? AddressLine2,
+    string City,
+    string StateProvince,
+    string? PostalCode,
+    string CountryCode,
+    DateOnly? Birthday,
+    string? GamerPassCard,
+    DateOnly? CardCreatedDate,
+    string? GamingTier,
+    bool EnableSms,
+    bool EnableEmail,
+    bool EnablePush,
+    bool EnableDoorAccess,
+    string? Notes,
+    DateTimeOffset CreatedAt);

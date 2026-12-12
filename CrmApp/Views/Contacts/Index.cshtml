@@ -10,7 +10,13 @@
 		<p class="text-secondary mb-0">Member-provided details and verified activity from PostgreSQL.</p>
 		<p class="small text-secondary mb-0">Updated @DateTimeOffset.UtcNow.ToLocalTime().ToString("dd MMM yyyy, h:mm tt")</p>
 	</div>
-	<a class="btn btn-primary" asp-action="Create">Register member</a>
+	<div class="d-flex flex-wrap gap-2">
+		@if (ViewBag.CanExport is true)
+		{
+			<a class="btn btn-outline-primary" asp-action="Export" asp-route-search="@ViewBag.Search">Export CSV</a>
+		}
+		<a class="btn btn-primary" asp-action="Create">Register member</a>
+	</div>
 </div>
 
 @if (TempData["Success"] is string message)
