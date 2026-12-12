@@ -8,7 +8,8 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
 {
     public async Task<DashboardViewModel> GetAsync(bool canViewMembers, bool canViewMemberships,
         bool canViewFinancialData, bool canViewGaming, bool canViewRewards, bool canViewEvents,
-        CancellationToken cancellationToken = default, VenueAccessScope? venueScope = null)
+        CancellationToken cancellationToken = default, VenueAccessScope? venueScope = null,
+        bool canViewVenueAccess = false)
     {
         long totalMembers;
         long activeMembers;
@@ -20,27 +21,25 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
         long machinesInUse;
         long machinesMaintenance;
         long machinesOffline;
-        long syntheticGamerCount;
-        long syntheticRenewalsNext30Days;
 
         await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
         {
             await using var command = new NpgsqlCommand("""
                 SELECT
-                    CASE WHEN @can_view_members THEN (SELECT count(*) FROM clubcrm.members) ELSE 0 END,
+                    CASE WHEN @can_view_members THEN (SELECT count(*) FROM clubcrm.members WHERE record_status = 'LIVE') ELSE 0 END,
                     CASE WHEN @can_view_memberships THEN (SELECT count(*) FROM clubcrm.memberships AS membership
-                     JOIN clubcrm.members AS member ON member.id = membership.member_id
+                     JOIN clubcrm.members AS member ON member.id = membership.member_id AND member.record_status = 'LIVE'
                      WHERE membership.status IN ('Active', 'Expiring Soon')
                        AND membership.expires_at > now() + interval '30 days'
                        AND member.membership_status NOT IN ('Inactive', 'Suspended')) ELSE 0 END,
                     CASE WHEN @can_view_memberships THEN (SELECT count(*) FROM clubcrm.memberships AS membership
-                     JOIN clubcrm.members AS member ON member.id = membership.member_id
+                     JOIN clubcrm.members AS member ON member.id = membership.member_id AND member.record_status = 'LIVE'
                      WHERE membership.status IN ('Active', 'Expiring Soon')
                        AND membership.expires_at > now()
                        AND membership.expires_at <= now() + interval '30 days'
                        AND member.membership_status NOT IN ('Inactive', 'Suspended')) ELSE 0 END,
                     CASE WHEN @can_view_memberships THEN (SELECT count(*) FROM clubcrm.memberships AS membership
-                     JOIN clubcrm.members AS member ON member.id = membership.member_id
+                     JOIN clubcrm.members AS member ON member.id = membership.member_id AND member.record_status = 'LIVE'
                      WHERE (membership.status = 'Expired' OR membership.expires_at <= now())
                        AND member.membership_status NOT IN ('Inactive', 'Suspended')) ELSE 0 END,
                     CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_activities AS activity
@@ -56,11 +55,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
                     CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'Maintenance'
                        AND (@venue_restricted = false OR station.venue = ANY(@allowed_venues))) ELSE 0 END,
                     CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'Offline'
-                       AND (@venue_restricted = false OR station.venue = ANY(@allowed_venues))) ELSE 0 END,
-                    CASE WHEN @can_view_members THEN (SELECT count(*) FROM clubnex.gamers WHERE record_status='TEST') ELSE 0 END,
-                    CASE WHEN @can_view_members THEN (SELECT count(*) FROM clubnex.gamers
-                       WHERE record_status='TEST' AND renewal_date >= current_date
-                         AND renewal_date <= current_date + interval '30 days') ELSE 0 END;
+                       AND (@venue_restricted = false OR station.venue = ANY(@allowed_venues))) ELSE 0 END;
                 """, connection);
             command.Parameters.AddWithValue("can_view_members", canViewMembers && !(venueScope?.IsRestricted ?? false));
             command.Parameters.AddWithValue("can_view_memberships", canViewMemberships && !(venueScope?.IsRestricted ?? false));
@@ -85,37 +80,63 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
             machinesInUse = reader.GetInt64(7);
             machinesMaintenance = reader.GetInt64(8);
             machinesOffline = reader.GetInt64(9);
-            syntheticGamerCount = reader.GetInt64(10);
-            syntheticRenewalsNext30Days = reader.GetInt64(11);
         }
 
-        var (revenueByCurrency, paymentsMissingCurrency) = canViewFinancialData
-            ? await GetRevenueByCurrencyAsync(cancellationToken)
-            : (Array.Empty<CurrencyRevenueSummary>(), 0L);
-        var recentTransactions = canViewFinancialData
-            ? await GetRecentTransactionsAsync(cancellationToken)
-            : [];
-        var upcomingEvents = canViewEvents
-            ? await GetUpcomingEventsAsync(cancellationToken, venueScope)
-            : [];
+        var canViewScopedMembers = canViewMembers && !(venueScope?.IsRestricted ?? false);
+        var canViewScopedMemberships = canViewMemberships && !(venueScope?.IsRestricted ?? false);
+        var revenueTask = canViewFinancialData
+            ? GetRevenueByCurrencyAsync(cancellationToken)
+            : Task.FromResult(((IReadOnlyList<CurrencyRevenueSummary>)Array.Empty<CurrencyRevenueSummary>(), 0L));
+        var recentTransactionsTask = canViewFinancialData
+            ? GetRecentTransactionsAsync(cancellationToken)
+            : Task.FromResult<IReadOnlyList<DashboardTransaction>>([]);
+        var upcomingEventsTask = canViewEvents
+            ? GetUpcomingEventsAsync(cancellationToken, venueScope)
+            : Task.FromResult<IReadOnlyList<ModuleRecord>>([]);
+        var paymentTrendTask = canViewFinancialData
+            ? GetDailyCompletedPaymentCountsAsync(cancellationToken)
+            : Task.FromResult<IReadOnlyList<DashboardDayCount>>([]);
+        var sessionTrendTask = canViewGaming
+            ? GetDailyGamingSessionCountsAsync(cancellationToken, venueScope)
+            : Task.FromResult<IReadOnlyList<DashboardDayCount>>([]);
+        var membershipBreakdownTask = canViewScopedMemberships
+            ? GetMembershipStatusBreakdownAsync(cancellationToken)
+            : Task.FromResult<IReadOnlyList<DashboardCategoryCount>>([]);
+        var occupancyTask = canViewVenueAccess
+            ? GetVenueOccupancyAsync(venueScope, cancellationToken)
+            : Task.FromResult<IReadOnlyList<DashboardVenueOccupancy>>([]);
+
+        await Task.WhenAll(revenueTask, recentTransactionsTask, upcomingEventsTask,
+            paymentTrendTask, sessionTrendTask, membershipBreakdownTask, occupancyTask);
+        var (revenueByCurrency, paymentsMissingCurrency) = await revenueTask;
+        var recentTransactions = await recentTransactionsTask;
+        var upcomingEvents = await upcomingEventsTask;
+        var paymentTrend = await paymentTrendTask;
+        var sessionTrend = await sessionTrendTask;
+        var membershipBreakdown = await membershipBreakdownTask;
+        var venueOccupancy = await occupancyTask;
         return new DashboardViewModel
         {
-            TotalMembers = canViewMembers ? totalMembers : 0,
-            ActiveMembers = canViewMemberships ? activeMembers : 0,
-            ExpiringMembers = canViewMemberships ? expiringMembers : 0,
-            ExpiredMembers = canViewMemberships ? expiredMembers : 0,
+            TotalMembers = canViewScopedMembers ? totalMembers : 0,
+            ActiveMembers = canViewScopedMemberships ? activeMembers : 0,
+            ExpiringMembers = canViewScopedMemberships ? expiringMembers : 0,
+            ExpiredMembers = canViewScopedMemberships ? expiredMembers : 0,
             RevenueByCurrency = revenueByCurrency,
             CompletedPaymentsMissingCurrency = paymentsMissingCurrency,
+            CompletedPaymentsByDay = paymentTrend,
+            GamingSessionsByDay = sessionTrend,
+            MembershipStatusBreakdown = membershipBreakdown,
             GamingSessionsToday = canViewGaming ? gamingSessionsToday : 0,
             LoyaltyPointsIssued = canViewRewards ? loyaltyPointsIssued : 0,
             MachinesOnline = canViewGaming ? machinesOnline : 0,
             MachinesInUse = canViewGaming ? machinesInUse : 0,
             MachinesMaintenance = canViewGaming ? machinesMaintenance : 0,
             MachinesOffline = canViewGaming ? machinesOffline : 0,
-            SyntheticGamerCount = canViewMembers ? syntheticGamerCount : 0,
-            SyntheticRenewalsNext30Days = canViewMembers ? syntheticRenewalsNext30Days : 0,
-            CanViewMembers = canViewMembers,
-            CanViewMemberships = canViewMemberships,
+            VisitorsToday = canViewVenueAccess ? venueOccupancy.Sum(venue => venue.VisitorsToday) : 0,
+            VenueOccupancy = venueOccupancy,
+            CanViewVenueAccess = canViewVenueAccess,
+            CanViewMembers = canViewScopedMembers,
+            CanViewMemberships = canViewScopedMemberships,
             CanViewFinancialData = canViewFinancialData,
             CanViewGaming = canViewGaming,
             CanViewRewards = canViewRewards,
@@ -124,6 +145,110 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
             RecentTransactions = canViewFinancialData ? recentTransactions : [],
             UpcomingEvents = canViewEvents ? upcomingEvents : []
         };
+    }
+
+    private async Task<IReadOnlyList<DashboardVenueOccupancy>> GetVenueOccupancyAsync(
+        VenueAccessScope? venueScope, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            SELECT venue.name, venue.max_capacity,
+                   count(entry.id) FILTER (WHERE entry.exited_at IS NULL),
+                   count(entry.id) FILTER (WHERE entry.entered_at >= current_date
+                       AND entry.access_type IN ('Guest', 'Visitor', 'Temporary Access')),
+                   CASE WHEN venue.max_capacity > 0 THEN
+                       count(entry.id) FILTER (WHERE entry.exited_at IS NULL) * 100.0 / venue.max_capacity
+                   ELSE NULL END
+            FROM clubcrm.venues AS venue
+            LEFT JOIN clubcrm.venue_entries AS entry ON entry.venue_id = venue.id
+            WHERE venue.is_active AND (@restricted = false OR venue.name = ANY(@allowed_venues))
+            GROUP BY venue.id, venue.name, venue.max_capacity
+            ORDER BY venue.name;
+            """, connection);
+        command.Parameters.AddWithValue("restricted", venueScope?.IsRestricted ?? false);
+        command.Parameters.AddWithValue("allowed_venues", venueScope?.AllowedVenueNames.ToArray() ?? []);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var venues = new List<DashboardVenueOccupancy>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            venues.Add(new DashboardVenueOccupancy(reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetInt32(1),
+                reader.GetInt64(2), reader.GetInt64(3), reader.IsDBNull(4) ? null : reader.GetDecimal(4)));
+        }
+        return venues;
+    }
+
+    private async Task<IReadOnlyList<DashboardDayCount>> GetDailyCompletedPaymentCountsAsync(CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            SELECT days.day::date, count(payment.id)
+            FROM generate_series((current_date - 6)::timestamp, current_date::timestamp, interval '1 day') AS days(day)
+            LEFT JOIN clubcrm.payment_transactions AS payment
+              ON payment.created_at >= days.day
+             AND payment.created_at < days.day + interval '1 day'
+             AND payment.status = 'Completed'
+            GROUP BY days.day
+            ORDER BY days.day;
+            """, connection);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var points = new List<DashboardDayCount>(7);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            points.Add(new DashboardDayCount(DateOnly.FromDateTime(reader.GetDateTime(0)), reader.GetInt64(1)));
+        }
+
+        return points;
+    }
+
+    private async Task<IReadOnlyList<DashboardDayCount>> GetDailyGamingSessionCountsAsync(
+        CancellationToken cancellationToken, VenueAccessScope? venueScope)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            SELECT days.day::date, count(activity.id)
+            FROM generate_series((current_date - 6)::timestamp, current_date::timestamp, interval '1 day') AS days(day)
+            LEFT JOIN clubcrm.gaming_activities AS activity
+              ON activity.started_at >= days.day
+             AND activity.started_at < days.day + interval '1 day'
+             AND (@venue_restricted = false OR EXISTS (
+                 SELECT 1 FROM clubcrm.gaming_machines AS station
+                 WHERE station.id = activity.machine_id AND station.venue = ANY(@allowed_venues)))
+            GROUP BY days.day
+            ORDER BY days.day;
+            """, connection);
+        command.Parameters.AddWithValue("venue_restricted", venueScope?.IsRestricted ?? false);
+        command.Parameters.AddWithValue("allowed_venues", NpgsqlDbType.Array | NpgsqlDbType.Varchar,
+            venueScope?.AllowedVenueNames.ToArray() ?? []);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var points = new List<DashboardDayCount>(7);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            points.Add(new DashboardDayCount(DateOnly.FromDateTime(reader.GetDateTime(0)), reader.GetInt64(1)));
+        }
+
+        return points;
+    }
+
+    private async Task<IReadOnlyList<DashboardCategoryCount>> GetMembershipStatusBreakdownAsync(CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            SELECT membership_status, count(*)
+            FROM clubcrm.members
+            WHERE record_status = 'LIVE'
+            GROUP BY membership_status
+            ORDER BY CASE membership_status
+                WHEN 'Active' THEN 1 WHEN 'Expiring Soon' THEN 2 WHEN 'Expired' THEN 3
+                WHEN 'Inactive' THEN 4 WHEN 'Suspended' THEN 5 ELSE 6 END;
+            """, connection);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var categories = new List<DashboardCategoryCount>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            categories.Add(new DashboardCategoryCount(reader.GetString(0), reader.GetInt64(1)));
+        }
+
+        return categories;
     }
 
     private async Task<(IReadOnlyList<CurrencyRevenueSummary> Revenue, long MissingCurrency)> GetRevenueByCurrencyAsync(CancellationToken cancellationToken)
@@ -163,7 +288,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
             SELECT p.created_at, COALESCE(m.full_name, 'Unassigned'), p.transaction_type,
                    p.amount, p.currency_code, p.status
             FROM clubcrm.payment_transactions p
-            LEFT JOIN clubcrm.members m ON m.id = p.member_id
+            LEFT JOIN clubcrm.members m ON m.id = p.member_id AND m.record_status = 'LIVE'
             ORDER BY p.created_at DESC
             LIMIT 8;
             """, connection);

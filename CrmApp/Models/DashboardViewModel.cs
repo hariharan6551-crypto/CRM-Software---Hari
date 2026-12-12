@@ -8,14 +8,18 @@ public sealed class DashboardViewModel
     public long ExpiredMembers { get; init; }
     public IReadOnlyList<CurrencyRevenueSummary> RevenueByCurrency { get; init; } = [];
     public long CompletedPaymentsMissingCurrency { get; init; }
+    public IReadOnlyList<DashboardDayCount> CompletedPaymentsByDay { get; init; } = [];
+    public IReadOnlyList<DashboardDayCount> GamingSessionsByDay { get; init; } = [];
+    public IReadOnlyList<DashboardCategoryCount> MembershipStatusBreakdown { get; init; } = [];
     public long GamingSessionsToday { get; init; }
     public long LoyaltyPointsIssued { get; init; }
     public long MachinesOnline { get; init; }
     public long MachinesInUse { get; init; }
     public long MachinesMaintenance { get; init; }
     public long MachinesOffline { get; init; }
-    public long SyntheticGamerCount { get; init; }
-    public long SyntheticRenewalsNext30Days { get; init; }
+    public long VisitorsToday { get; init; }
+    public IReadOnlyList<DashboardVenueOccupancy> VenueOccupancy { get; init; } = [];
+    public bool CanViewVenueAccess { get; init; }
     public bool CanViewMembers { get; init; }
     public bool CanViewMemberships { get; init; }
     public bool CanViewFinancialData { get; init; }
@@ -28,6 +32,13 @@ public sealed class DashboardViewModel
 }
 
 public sealed record CurrencyRevenueSummary(string CurrencyCode, decimal RevenueToday, decimal RevenueThisMonth);
+
+public sealed record DashboardDayCount(DateOnly Date, long Count);
+
+public sealed record DashboardCategoryCount(string Category, long Count);
+
+public sealed record DashboardVenueOccupancy(string Venue, int? Capacity, long CurrentOccupancy,
+    long VisitorsToday, decimal? OccupancyPercent);
 
 public sealed record DashboardTransaction(
     DateTimeOffset CreatedAt,

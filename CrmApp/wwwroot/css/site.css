@@ -1,13 +1,14 @@
 html {
   min-width: 320px;
   min-height: 100%;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 body {
   min-height: 100vh;
   margin: 0;
   color: #14284d;
+  font-size: 15px;
   background: #f2f6fd;
   font-family: Inter, "Segoe UI", Arial, sans-serif;
 }
@@ -626,6 +627,13 @@ a {
 .venue-row:nth-of-type(3) .venue-progress i { background: #09ac73; }
 .venue-row:nth-of-type(4) .venue-progress i { background: #078be7; }
 .venue-row > b { color: #233858; font-size: 8px; white-space: nowrap; }
+.venue-summary-row { margin-top: 12px; color: #405674; font-size: 11px; }
+.venue-summary-row > div:first-child > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.venue-summary-row small { color: #718198; font-size: 10px; }
+.venue-capacity-progress { height: 7px; margin: 5px 0 3px; overflow: hidden; border-radius: 8px; background: #e8eef8; }
+.venue-capacity-progress i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #087bf1, #09bd5e); }
+.venue-progress { height: 7px; overflow: hidden; border-radius: 8px; background: #e8eef8; }
+.venue-progress i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #087bf1, #09bd5e); }
 
 .operations-grid .panel-card { min-height: 155px; }
 .station-stats { display: flex; justify-content: space-around; gap: 5px; padding-top: 14px; }
@@ -843,3 +851,158 @@ a {
   .assistant-prompt { min-height: 40px; margin: 3px 0; }
   .assistant-input { margin-top: 8px; }
 }
+
+.dashboard-page .dashboard-toolbar { min-height: 64px; gap: 14px; }
+.dashboard-page .global-search { height: 42px; }
+.dashboard-page .global-search input,
+.dashboard-page .toolbar-select { font-size: 14px; }
+.dashboard-page .profile-copy strong { font-size: 13px; }
+.dashboard-page .profile-copy small,
+.dashboard-page .live-state small { font-size: 11px; }
+.dashboard-page .overview-heading { min-height: 88px; }
+.dashboard-page .overview-heading h1 { font-size: clamp(26px, 2.4vw, 36px); }
+.dashboard-page .overview-heading p { font-size: 14px; }
+.dashboard-page .live-state { font-size: 12px; }
+.dashboard-page .dashboard-columns { grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; }
+.dashboard-page .dashboard-main { gap: 14px; }
+.dashboard-page .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.dashboard-page .kpi-card { min-height: 132px; gap: 5px; padding: 14px; }
+.dashboard-page .kpi-icon { width: 32px; height: 30px; font-size: 18px; }
+.dashboard-page .kpi-card > span:not(.kpi-icon) { font-size: 13px; }
+.dashboard-page .kpi-card > strong { font-size: clamp(19px, 1.7vw, 26px); }
+.dashboard-page .kpi-card > small,
+.dashboard-page .positive { font-size: 11px; }
+.dashboard-page .analytics-grid,
+.dashboard-page .operations-grid,
+.dashboard-page .bottom-grid { gap: 12px; }
+.dashboard-page .panel-card { min-height: 190px; padding: 14px; }
+.dashboard-page .panel-heading { min-height: 30px; gap: 10px; }
+.dashboard-page .panel-heading h2 { gap: 8px; font-size: 14px; }
+.dashboard-page .panel-icon { width: 26px; height: 26px; font-size: 13px; }
+.dashboard-page .panel-heading > a { font-size: 11px; }
+.dashboard-page .chart-summary strong { font-size: 19px; }
+.dashboard-page .dashboard-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.dashboard-page .chart-card { min-width: 0; min-height: 285px; padding: 18px; }
+.dashboard-page .chart-card .panel-heading h2 { font-size: 16px; }
+.dashboard-page .chart-kind { padding: 4px 8px; border-radius: 20px; color: #28547e; background: #eaf3ff; font-size: 11px; font-weight: 650; white-space: nowrap; }
+.dashboard-page .chart-empty { display: grid; min-height: 205px; place-items: center; margin: 0; color: #526984; font-size: 14px; text-align: center; }
+.dashboard-page .dashboard-line-chart { display: block; width: 100%; height: 205px; margin-top: 16px; overflow: visible; }
+.dashboard-page .chart-gridline { stroke: #e2eaf4; stroke-dasharray: 4 6; stroke-width: 2; }
+.dashboard-page .dashboard-line { fill: none; stroke: #147ce5; stroke-linecap: round; stroke-linejoin: round; stroke-width: 5; }
+.dashboard-page .dashboard-line-point { fill: #fff; stroke: #147ce5; stroke-width: 4; }
+.dashboard-page .chart-day-labels { display: flex; justify-content: space-between; padding: 5px 2px 0; color: #526984; font-size: 12px; }
+.dashboard-page .dashboard-bars { display: flex; height: 215px; align-items: flex-end; justify-content: space-around; gap: 12px; padding: 12px 4px 0; }
+.dashboard-page .dashboard-bar-item { display: flex; width: min(12%, 58px); height: 100%; flex-direction: column; align-items: center; justify-content: flex-end; gap: 7px; color: #526984; font-size: 12px; }
+.dashboard-page .bar-value { color: #25466d; font-weight: 700; }
+.dashboard-page .dashboard-bar-track { display: flex; width: 100%; height: 150px; align-items: flex-end; overflow: hidden; border-radius: 8px 8px 2px 2px; background: #f0f5fb; }
+.dashboard-page .dashboard-bar-track i { display: block; width: 100%; min-height: 0; border-radius: 8px 8px 0 0; background: linear-gradient(180deg, #39a7ff, #2369df); }
+.dashboard-page .bar-label { font-weight: 600; }
+.dashboard-page .donut-chart-layout,
+.dashboard-page .pie-chart-layout { display: flex; min-height: 210px; align-items: center; justify-content: center; gap: clamp(22px, 5vw, 60px); }
+.dashboard-page .dashboard-donut,
+.dashboard-page .dashboard-pie { display: grid; width: 176px; min-width: 176px; height: 176px; place-items: center; border-radius: 50%; }
+.dashboard-page .dashboard-donut::before { width: 112px; height: 112px; border-radius: 50%; background: #fff; content: ""; grid-area: 1 / 1; }
+.dashboard-page .dashboard-donut > span { z-index: 1; display: flex; flex-direction: column; align-items: center; grid-area: 1 / 1; }
+.dashboard-page .dashboard-donut strong { color: #18385f; font-size: 24px; }
+.dashboard-page .dashboard-donut small { color: #60738e; font-size: 12px; }
+.dashboard-page .dashboard-pie { box-shadow: inset 0 0 0 1px rgb(22 51 84 / 7%); }
+.dashboard-page .chart-legend { display: grid; min-width: 150px; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.dashboard-page .chart-legend li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 9px; color: #405775; font-size: 13px; }
+.dashboard-page .chart-legend li > i { width: 11px; height: 11px; border-radius: 50%; }
+.dashboard-page .chart-legend strong { color: #1b385f; font-size: 14px; }
+.dashboard-page .legend-green { background: #0cab65; }
+.dashboard-page .legend-blue { background: #087bf1; }
+.dashboard-page .legend-amber { background: #f3a712; }
+.dashboard-page .legend-red { background: #ef5361; }
+.dashboard-page .transactions-table { font-size: 11px; }
+.dashboard-page .transactions-table th { font-size: 10px; }
+.dashboard-page .transactions-table td { padding: 7px 5px; }
+.dashboard-page .status-pill { font-size: 10px; }
+.dashboard-page .event-row strong { font-size: 12px; }
+.dashboard-page .event-row small { font-size: 10px; }
+.dashboard-page .station-stats strong { font-size: 11px; }
+.dashboard-page .donut { width: 72px; height: 72px; }
+.dashboard-page .donut b { width: 56px; height: 56px; font-size: 16px; }
+.dashboard-page .quick-action-list a { font-size: 10px; }
+.dashboard-page .health-panel p,
+.dashboard-page .health-banner { font-size: 11px; }
+.dashboard-page .assistant-header { font-size: 12px; }
+.dashboard-page .assistant-header small,
+.dashboard-page .assistant-body > p,
+.dashboard-page .assistant-prompt,
+.dashboard-page .assistant-input input { font-size: 12px; }
+.dashboard-page .assistant-message { font-size: 11px; }
+
+@media (min-width: 1500px) {
+  .dashboard-page .dashboard-columns { grid-template-columns: minmax(0, 1fr) 280px; }
+}
+
+@media (max-width: 1180px) {
+  .dashboard-page .dashboard-columns { grid-template-columns: minmax(0, 1fr) 230px; }
+  .dashboard-page .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 980px) {
+  .dashboard-page .dashboard-columns { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-page .dashboard-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 740px) {
+  .dashboard-page .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-page .dashboard-charts { grid-template-columns: 1fr; }
+  .dashboard-page .chart-card { min-height: 260px; padding: 14px; }
+  .dashboard-page .donut-chart-layout,
+  .dashboard-page .pie-chart-layout { gap: 18px; }
+  .dashboard-page .dashboard-donut,
+  .dashboard-page .dashboard-pie { width: 140px; min-width: 140px; height: 140px; }
+  .dashboard-page .dashboard-donut::before { width: 90px; height: 90px; }
+  .dashboard-page .chart-legend { min-width: 130px; gap: 9px; }
+  .dashboard-page .chart-legend li { font-size: 11px; }
+  .dashboard-page .chart-legend strong { font-size: 12px; }
+}
+
+body { font-size: 16px; }
+.sidebar-link { font-size: 13px; line-height: 1.35; }
+.sidebar-link:not(.active),
+.sidebar-link.active { font-size: 12px; }
+.sidebar-promo strong { font-size: 12px; }
+.sidebar-promo a { font-size: 11px; }
+.module-table { font-size: 14px; }
+.dashboard-page .global-search input,
+.dashboard-page .toolbar-select { font-size: 15px; }
+.dashboard-page .profile-copy strong { font-size: 15px; }
+.dashboard-page .profile-copy small,
+.dashboard-page .live-state small { font-size: 13px; }
+.dashboard-page .overview-heading p { font-size: 16px; }
+.dashboard-page .live-state { font-size: 14px; }
+.dashboard-page .kpi-card > span:not(.kpi-icon) { font-size: 15px; }
+.dashboard-page .kpi-card > small,
+.dashboard-page .positive { font-size: 13px; }
+.dashboard-page .panel-heading h2,
+.dashboard-page .chart-card .panel-heading h2 { font-size: 16px; }
+.dashboard-page .panel-heading > a { font-size: 13px; }
+.dashboard-page .chart-kind { font-size: 13px; }
+.dashboard-page .chart-empty { font-size: 16px; }
+.dashboard-page .chart-day-labels,
+.dashboard-page .dashboard-bar-item { font-size: 14px; }
+.dashboard-page .dashboard-donut small { font-size: 14px; }
+.dashboard-page .chart-legend li { font-size: 14px; }
+.dashboard-page .chart-legend strong { font-size: 15px; }
+.dashboard-page .transactions-table { font-size: 13px; }
+.dashboard-page .transactions-table th { font-size: 12px; }
+.dashboard-page .status-pill { font-size: 12px; }
+.dashboard-page .event-row strong { font-size: 14px; }
+.dashboard-page .event-row small { font-size: 12px; }
+.dashboard-page .station-stats strong { font-size: 13px; }
+.dashboard-page .quick-action-list a { font-size: 12px; }
+.dashboard-page .health-panel p,
+.dashboard-page .health-banner { font-size: 13px; }
+.dashboard-page .promo-content > span { font-size: 12px; }
+.dashboard-page .promo-content p { font-size: 13px; }
+.dashboard-page .promo-content a { font-size: 12px; }
+.dashboard-page .assistant-header { font-size: 14px; }
+.dashboard-page .assistant-header small,
+.dashboard-page .assistant-body > p,
+.dashboard-page .assistant-prompt,
+.dashboard-page .assistant-input input { font-size: 14px; }
+.dashboard-page .assistant-message { font-size: 13px; }

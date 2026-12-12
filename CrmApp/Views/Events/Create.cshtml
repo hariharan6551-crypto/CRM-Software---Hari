@@ -1,0 +1,10 @@
+@model ClubEventInput
+@{ ViewData["Title"] = "Create event"; }
+<div class="container py-4" style="max-width:980px">
+	<a asp-action="Index" class="text-decoration-none">← Events &amp; ticketing</a>
+	<div class="mt-3 mb-4"><p class="text-uppercase text-primary fw-semibold small mb-1">EVENT SETUP</p><h1 class="h2">Create event</h1><p class="text-secondary mb-0">Set event details, capacity, schedule and ticket price.</p></div>
+	<div class="card border-0 shadow-sm"><div class="card-body p-4">
+		<form asp-action="Create" method="post"><partial name="_EventForm" model="Model" /><div class="d-flex gap-2 mt-4"><button type="submit" class="btn btn-primary">Create event</button><a asp-action="Index" class="btn btn-outline-secondary">Cancel</a></div></form>
+	</div></div>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

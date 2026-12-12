@@ -1,0 +1,16 @@
+@model EventTicketViewModel
+@{ ViewData["Title"] = "Ticket check-in"; }
+<div class="container py-4" style="max-width:680px">
+	<a asp-action="Details" asp-route-id="@Model.EventId" class="text-decoration-none">← Event</a>
+	@if (ViewBag.Success is string success) { <div class="alert alert-success mt-3">@success</div> }
+	@if (ViewBag.Error is string error) { <div class="alert alert-danger mt-3">@error</div> }
+	<div class="card border-0 shadow-sm mt-3"><div class="card-body p-4">
+		<p class="text-uppercase text-primary fw-semibold small mb-1">TICKET SCAN</p><h1 class="h3">@Model.EventName</h1>
+		<dl class="row mt-4"><dt class="col-4">Ticket</dt><dd class="col-8">@Model.TicketNumber</dd><dt class="col-4">Member</dt><dd class="col-8">@Model.MemberName · @Model.MemberCode</dd><dt class="col-4">Status</dt><dd class="col-8">@Model.Status</dd><dt class="col-4">Payment</dt><dd class="col-8">@(Model.PaymentStatus ?? "No payment required")</dd><dt class="col-4">Check-in</dt><dd class="col-8">@(Model.CheckedInAt?.ToLocalTime().ToString("dd MMM yyyy, h:mm tt") ?? "Not checked in")</dd></dl>
+		@if (Model.Status == "Valid" && (Model.PaymentStatus is null or "Completed")) {
+			<form asp-action="CheckIn" method="post"><input type="hidden" name="ticketId" value="@Model.Id"/><input type="hidden" name="token" value="@Model.QrToken"/><button type="submit" class="btn btn-success w-100">Confirm check-in</button></form>
+		} else if (Model.Status == "Used") { <div class="alert alert-warning mb-0">This ticket has already been checked in; duplicate entry is blocked.</div> }
+		else if (Model.Status == "Valid") { <div class="alert alert-warning mb-0">Payment must be verified before entry.</div> }
+		else { <div class="alert alert-danger mb-0">This ticket is not valid for entry.</div> }
+	</div></div>
+</div>

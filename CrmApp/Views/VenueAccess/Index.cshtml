@@ -1,0 +1,77 @@
+@model VenueAccessPageViewModel
+@{
+	ViewData["Title"] = "Venues & Entry";
+	var visitorTypes = Model.AccessTypes.Where(type => type is "Member" or "Guest" or "Visitor" or "Temporary Access").ToArray();
+}
+<div class="module-page">
+	<header class="module-heading"><div><a asp-controller="Home" asp-action="Index" class="module-back">← Overview</a><p class="module-kicker">VENUE OPERATIONS</p><h1>Venues & Entry</h1><p class="text-secondary mb-0">Record member and guest admissions, exits, and live venue occupancy.</p></div></header>
+	@if (ViewBag.Success is string success) { <div class="alert alert-success" role="status">@success</div> }
+	@if (ViewBag.Error is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+
+	<section class="row g-3 mb-4" aria-label="Current venue occupancy">
+		@if (Model.Venues.Count == 0) { <div class="col-12"><div class="alert alert-light">No active venues are assigned to your account.</div></div> }
+		@foreach (var venue in Model.Venues)
+		{
+			var percent = venue.OccupancyPercent is decimal value ? (int)Math.Clamp(Math.Round(value), 0, 100) : 0;
+			<div class="col-12 col-md-6 col-xxl-4"><article class="module-stat h-100"><div class="d-flex justify-content-between gap-3"><span>@venue.Venue</span><strong class="fs-4">@venue.CurrentOccupancy.ToString("N0")@(venue.Capacity.HasValue ? $" / {venue.Capacity.Value:N0}" : "")</strong></div>
+				<div class="venue-progress mt-2"><i style="width: @percent%"></i></div>
+				<div class="d-flex justify-content-between mt-2"><span>@(venue.Capacity.HasValue ? $"{percent}% occupied" : "Capacity not configured")</span><span>@venue.VisitorsToday.ToString("N0") guest/visitor entries today</span></div>
+				@if (Model.CanManageCapacity) { <form asp-action="SetCapacity" method="post" class="d-flex align-items-end gap-2 mt-3"><input type="hidden" name="Venue" value="@venue.Venue"/><div class="flex-grow-1"><label class="form-label small mb-1" for="capacity-@venue.Venue">Approved capacity</label><input class="form-control form-control-sm" id="capacity-@venue.Venue" type="number" name="Capacity" min="1" max="100000" value="@venue.Capacity" required /></div><button class="btn btn-sm btn-outline-primary" type="submit">Save</button></form> }
+			</article></div>
+		}
+	</section>
+
+	<div class="row g-4 align-items-start">
+		<section class="col-12 col-xl-4" aria-labelledby="checkInHeading"><div class="card border-0 shadow-sm"><div class="card-body p-4">
+			<h2 class="h5" id="checkInHeading">Record entry</h2><p class="small text-secondary">Entry is recorded only after current membership and venue capacity checks pass.</p>
+			@if (Model.Venues.All(venue => !venue.Capacity.HasValue)) { <div class="alert alert-warning">Set an approved capacity above before accepting entries.</div> }
+			@if (Model.CanCreateEntries) { <form asp-action="CheckIn" method="post">
+				<div class="mb-3"><label class="form-label" for="entryVenue">Venue</label><select class="form-select" id="entryVenue" name="Venue" required><option value="">Select venue</option>@foreach (var venue in Model.Venues.Where(venue => venue.Capacity.HasValue)) { <option value="@venue.Venue">@venue.Venue · @venue.CurrentOccupancy/@venue.Capacity capacity</option> }</select></div>
+				<div class="mb-3"><label class="form-label" for="accessType">Admission type</label><select class="form-select" id="accessType" name="AccessType" required>@foreach (var type in visitorTypes) { <option value="@type">@type</option> }</select></div>
+				<div class="mb-3" id="memberNumberField"><label class="form-label" for="memberNumber">Member number</label><input class="form-control" id="memberNumber" name="MemberNumber" maxlength="24" autocomplete="off" /></div>
+				<div class="mb-3 d-none" id="visitorNameField"><label class="form-label" for="personName">Visitor name</label><input class="form-control" id="personName" name="PersonName" maxlength="120" autocomplete="off" /></div>
+				<div class="mb-3 d-none" id="hostMemberField"><label class="form-label" for="hostMemberNumber">Host member number</label><input class="form-control" id="hostMemberNumber" name="HostMemberNumber" maxlength="24" autocomplete="off" /></div>
+				<div class="mb-3"><label class="form-label" for="entryNotes">Notes (optional)</label><input class="form-control" id="entryNotes" name="Notes" maxlength="500" /></div>
+				<button class="btn btn-primary" type="submit">Verify & record entry</button>
+			</form> }
+			else { <div class="alert alert-light">Your account can view occupancy but cannot record admissions.</div> }
+			<p class="small text-secondary mt-3 mb-0">Paid day passes and event tickets are not accepted here until payment/pass verification is connected.</p>
+		</div></div></section>
+
+		<section class="col-12 col-xl-8" aria-labelledby="activeEntriesHeading"><div class="card border-0 shadow-sm"><div class="card-body p-0">
+			<div class="p-3 p-lg-4 pb-2"><h2 class="h5 mb-0" id="activeEntriesHeading">Currently inside</h2><p class="small text-secondary mb-0">Latest 200 active entries across your assigned venues.</p></div>
+			<div class="table-responsive"><table class="table table-hover align-middle mb-0 module-table"><thead><tr><th class="ps-3">Person</th><th>Type</th><th>Venue</th><th>Entered</th><th>Staff</th><th></th></tr></thead><tbody>
+				@if (Model.ActiveEntries.Count == 0) { <tr><td colspan="6" class="text-center text-secondary py-5">No active entries are recorded.</td></tr> }
+				@foreach (var entry in Model.ActiveEntries)
+				{
+					<tr><td class="ps-3 fw-semibold">@entry.PersonName<div class="small text-secondary">@(entry.MemberNumber is null ? "Visitor / guest" : $"Member {entry.MemberNumber}")</div></td><td>@entry.AccessType</td><td>@entry.Venue</td><td>@entry.EnteredAt.ToLocalTime().ToString("dd MMM, h:mm tt")</td><td>@entry.EnteredBy</td><td>@if (Model.CanRecordExits) { <form asp-action="CheckOut" method="post"><input type="hidden" name="id" value="@entry.Id"/><button class="btn btn-sm btn-outline-primary" type="submit">Record exit</button></form> }</td></tr>
+				}
+			</tbody></table></div>
+		</div></div></section>
+	</div>
+</div>
+@section Scripts {
+<script>
+(() => {
+	const type = document.getElementById('accessType');
+	const memberField = document.getElementById('memberNumberField');
+	const memberInput = document.getElementById('memberNumber');
+	const nameField = document.getElementById('visitorNameField');
+	const nameInput = document.getElementById('personName');
+	const hostField = document.getElementById('hostMemberField');
+	const hostInput = document.getElementById('hostMemberNumber');
+	const updateFields = () => {
+		const isMember = type.value === 'Member';
+		const isGuest = type.value === 'Guest';
+		memberField.classList.toggle('d-none', !isMember);
+		nameField.classList.toggle('d-none', isMember);
+		hostField.classList.toggle('d-none', !isGuest);
+		memberInput.required = isMember;
+		nameInput.required = !isMember;
+		hostInput.required = isGuest;
+	};
+	type.addEventListener('change', updateFields);
+	updateFields();
+})();
+</script>
+}

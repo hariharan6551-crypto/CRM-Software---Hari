@@ -38,6 +38,7 @@ public sealed class ContactStore(NpgsqlDataSource dataSource)
                            ELSE 0 END) AS total_e_tickets
                 FROM clubcrm.member_ticket_ledger WHERE member_id = member.id
             ) AS ticket_totals ON true
+            WHERE member.record_status = 'LIVE'
             ORDER BY member.created_at DESC;
             """, connection);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -82,7 +83,7 @@ public sealed class ContactStore(NpgsqlDataSource dataSource)
                            ELSE 0 END) AS total_e_tickets
                 FROM clubcrm.member_ticket_ledger WHERE member_id = member.id
             ) AS ticket_totals ON true
-            WHERE member.id = @id;
+            WHERE member.id = @id AND member.record_status = 'LIVE';
             """, connection);
         command.Parameters.AddWithValue("id", id);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -162,8 +163,8 @@ public sealed class ContactStore(NpgsqlDataSource dataSource)
                 country_code = @country_code, birthday = @birthday,
                 gamer_pass_card = @gamer_pass_card, card_created_date = @card_created_date,
                 gaming_tier = @gaming_tier, enable_sms = @enable_sms, enable_email = @enable_email,
-                enable_push = @enable_push, enable_door_access = @enable_door_access, updated_at = now()
-            WHERE id = @id;
+                    enable_push = @enable_push, enable_door_access = @enable_door_access, updated_at = now()
+                WHERE id = @id AND record_status = 'LIVE';
             """, connection);
         AddContactParameters(command, contact);
         return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
@@ -173,6 +174,16 @@ public sealed class ContactStore(NpgsqlDataSource dataSource)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await using (var memberCheck = new NpgsqlCommand(
+            "SELECT 1 FROM clubcrm.members WHERE id=@id AND record_status='LIVE' FOR UPDATE;", connection, transaction))
+        {
+            memberCheck.Parameters.AddWithValue("id", id);
+            if (await memberCheck.ExecuteScalarAsync(cancellationToken) is null)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return false;
+            }
+        }
         await using (var membershipCommand = new NpgsqlCommand("""
             UPDATE clubcrm.memberships SET status = 'Cancelled'
             WHERE member_id = @id AND status <> 'Cancelled';
@@ -182,9 +193,10 @@ public sealed class ContactStore(NpgsqlDataSource dataSource)
             await membershipCommand.ExecuteNonQueryAsync(cancellationToken);
         }
 
-        await using var memberCommand = new NpgsqlCommand("""
-            UPDATE clubcrm.members SET membership_status = 'Inactive', updated_at = now()
-            WHERE id = @id AND membership_status <> 'Inactive';
+        await using         var memberCommand = new NpgsqlCommand("""
+             UPDATE clubcrm.members SET membership_status = 'Inactive', updated_at = now()
+             WHERE id = @id AND record_status = 'LIVE' AND membership_status <> 'Inactive';
+
             """, connection, transaction);
         memberCommand.Parameters.AddWithValue("id", id);
         var updated = await memberCommand.ExecuteNonQueryAsync(cancellationToken) == 1;

@@ -1,0 +1,71 @@
+@model SupportTicketsPageViewModel
+@{
+	ViewData["Title"] = "Customer Support";
+	var categories = (string[])ViewBag.Categories;
+	var priorities = (string[])ViewBag.Priorities;
+}
+<div class="module-page">
+	<header class="module-heading">
+		<div>
+			<a asp-controller="Home" asp-action="Index" class="module-back">← Overview</a>
+			<p class="module-kicker">CUSTOMER EXPERIENCE</p>
+			<h1>Customer Support</h1>
+			<p class="text-secondary mb-0">Manage venue cases, assignments, updates, and resolution history.</p>
+		</div>
+	</header>
+	@if (ViewBag.Success is string success) { <div class="alert alert-success" role="status">@success</div> }
+	@if (ViewBag.Error is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+
+	<section class="row g-3 mb-4" aria-label="Support queue summary">
+		<div class="col-6 col-xl-3"><div class="module-stat"><span>Open / in progress</span><strong>@Model.OpenCount.ToString("N0")</strong></div></div>
+		<div class="col-6 col-xl-3"><div class="module-stat"><span>Urgent unresolved</span><strong>@Model.UrgentCount.ToString("N0")</strong></div></div>
+		<div class="col-6 col-xl-3"><div class="module-stat"><span>Waiting</span><strong>@Model.WaitingCount.ToString("N0")</strong></div></div>
+		<div class="col-6 col-xl-3"><div class="module-stat"><span>Resolved today</span><strong>@Model.ResolvedTodayCount.ToString("N0")</strong></div></div>
+	</section>
+
+	<div class="row g-4 align-items-start">
+		<section class="col-12 col-xl-4" aria-labelledby="newTicketHeading">
+			<div class="card border-0 shadow-sm"><div class="card-body p-4">
+				<h2 class="h5" id="newTicketHeading">Create support case</h2>
+				@if (Model.Venues.Count == 0)
+				{
+					<p class="text-secondary mb-0">No active venue is available in your assigned access. Ask an administrator to configure venue access.</p>
+				}
+				else
+				{
+					<form asp-action="Create" method="post">
+						<div class="mb-3"><label class="form-label" for="customerName">Customer name</label><input class="form-control" id="customerName" name="CustomerName" maxlength="120" autocomplete="name" required /></div>
+						<div class="mb-3"><label class="form-label" for="customerEmail">Email (optional)</label><input class="form-control" id="customerEmail" name="CustomerEmail" type="email" maxlength="200" autocomplete="email" /></div>
+						<div class="mb-3"><label class="form-label" for="ticketVenue">Venue</label><select class="form-select" id="ticketVenue" name="Venue" required><option value="">Select venue</option>@foreach (var venue in Model.Venues) { <option value="@venue">@venue</option> }</select></div>
+						<div class="row g-3"><div class="col-7 mb-3"><label class="form-label" for="ticketCategory">Category</label><select class="form-select" id="ticketCategory" name="Category">@foreach (var category in categories) { <option value="@category">@category</option> }</select></div><div class="col-5 mb-3"><label class="form-label" for="ticketPriority">Priority</label><select class="form-select" id="ticketPriority" name="Priority">@foreach (var priority in priorities) { <option value="@priority" selected="@(priority == "Normal")">@priority</option> }</select></div></div>
+						<div class="mb-3"><label class="form-label" for="ticketSubject">Subject</label><input class="form-control" id="ticketSubject" name="Subject" maxlength="160" required /></div>
+						<div class="mb-3"><label class="form-label" for="ticketDescription">Issue details</label><textarea class="form-control" id="ticketDescription" name="Description" rows="4" maxlength="3000" required></textarea></div>
+						<button class="btn btn-primary" type="submit">Create case</button>
+					</form>
+				}
+			</div></div>
+		</section>
+
+		<section class="col-12 col-xl-8" aria-labelledby="ticketQueueHeading">
+			<div class="card border-0 shadow-sm"><div class="card-body p-0">
+				<div class="p-3 p-lg-4 pb-2"><h2 class="h5 mb-0" id="ticketQueueHeading">Support queue</h2><p class="small text-secondary mb-0">Showing the latest 200 cases in your venue access scope.</p></div>
+				<form asp-action="Index" method="get" class="module-filters">
+					<input class="form-control" type="search" name="search" value="@Model.Search" maxlength="120" placeholder="Search subject or customer" aria-label="Search support cases" />
+					<select class="form-select" name="status" aria-label="Filter support cases by status"><option value="">All statuses</option>@foreach (var status in new[] { "Open", "In Progress", "Waiting", "Resolved", "Closed" }) { <option value="@status" selected="@(Model.StatusFilter == status)">@status</option> }</select>
+					<button class="btn btn-outline-primary" type="submit">Filter</button>
+					<a class="btn btn-link" asp-action="Index">Reset</a>
+				</form>
+				<div class="table-responsive"><table class="table table-hover align-middle mb-0 module-table">
+					<thead><tr><th class="ps-3">Customer / case</th><th>Venue</th><th>Priority</th><th>Status</th><th>Assigned to</th><th>Updated</th></tr></thead>
+					<tbody>
+					@if (Model.Tickets.Count == 0) { <tr><td colspan="6" class="text-center text-secondary py-5">No support cases match this queue filter.</td></tr> }
+					@foreach (var ticket in Model.Tickets)
+					{
+						<tr><td class="ps-3"><a class="fw-semibold text-decoration-none" asp-action="Details" asp-route-id="@ticket.Id">@ticket.Subject</a><div class="small text-secondary">@ticket.CustomerName · @ticket.Category</div></td><td>@ticket.Venue</td><td><span class="badge @(ticket.Priority == "Urgent" ? "text-bg-danger" : ticket.Priority == "High" ? "text-bg-warning" : "text-bg-light")">@ticket.Priority</span></td><td><span class="module-status">@ticket.Status</span></td><td>@(ticket.Assignee ?? "Unassigned")</td><td>@ticket.UpdatedAt.ToLocalTime().ToString("dd MMM, h:mm tt")</td></tr>
+					}
+					</tbody>
+				</table></div>
+			</div></div>
+		</section>
+	</div>
+</div>

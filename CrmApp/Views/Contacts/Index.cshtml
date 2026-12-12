@@ -65,6 +65,7 @@
 							<td>@contact.LoyaltyPoints pts<div class="small text-secondary">@contact.TotalTickets tickets · @contact.TotalETickets e-tickets</div></td>
 							<td>@contact.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")</td>
 							<td class="text-end pe-3">
+								<a class="btn btn-sm btn-outline-primary" asp-controller="MemberOperations" asp-action="Index" asp-route-id="@contact.Id">Operations</a>
 								<a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@contact.Id">Edit</a>
 								<form asp-action="Delete" asp-route-id="@contact.Id" method="post" class="d-inline" onsubmit="return confirm('Deactivate this member and cancel their membership?');">
 									<button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>

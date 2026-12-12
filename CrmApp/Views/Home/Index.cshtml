@@ -9,6 +9,34 @@
     var offlinePercent = machineTotal == 0 ? 0 : (int)Math.Round(Model.MachinesOffline * 100d / machineTotal);
     var revenueTodayDisplay = string.Join(" · ", Model.RevenueByCurrency.Select(item => $"{item.RevenueToday:N2} {item.CurrencyCode}"));
     var revenueMonthDisplay = string.Join(" · ", Model.RevenueByCurrency.Select(item => $"{item.RevenueThisMonth:N2} {item.CurrencyCode}"));
+    var paymentMax = Math.Max(1L, Model.CompletedPaymentsByDay.Select(point => point.Count).DefaultIfEmpty().Max());
+    var paymentPoints = string.Join(" ", Model.CompletedPaymentsByDay.Select((point, index) => $"{(int)Math.Round(index * 700d / Math.Max(1, Model.CompletedPaymentsByDay.Count - 1))},{220 - (int)Math.Round(point.Count * 180d / paymentMax)}"));
+    var sessionMax = Math.Max(1L, Model.GamingSessionsByDay.Select(point => point.Count).DefaultIfEmpty().Max());
+    var membershipTotal = Model.MembershipStatusBreakdown.Sum(item => item.Count);
+    var membershipColors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Active"] = "#0cab65", ["Expiring Soon"] = "#f3a712", ["Expired"] = "#ef5361",
+        ["Inactive"] = "#7b8ca5", ["Suspended"] = "#7755c4"
+    };
+    var membershipStops = new List<string>();
+    var membershipOffset = 0d;
+    foreach (var item in Model.MembershipStatusBreakdown.Where(item => item.Count > 0))
+    {
+        var nextOffset = membershipOffset + item.Count * 100d / Math.Max(1, membershipTotal);
+        var color = membershipColors.TryGetValue(item.Category, out var value) ? value : "#1684d8";
+        membershipStops.Add($"{color} {membershipOffset.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}% {nextOffset.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}%");
+        membershipOffset = nextOffset;
+    }
+    var membershipGradient = membershipStops.Count == 0 ? "conic-gradient(#e9eff7 0 100%)" : $"conic-gradient({string.Join(", ", membershipStops)})";
+    var stationStops = new List<string>();
+    var stationOffset = 0d;
+    foreach (var item in new[] { (Count: Model.MachinesOnline, Color: "#0cab65"), (Count: Model.MachinesInUse, Color: "#087bf1"), (Count: Model.MachinesMaintenance, Color: "#f3a712"), (Count: Model.MachinesOffline, Color: "#ef5361") }.Where(item => item.Count > 0))
+    {
+        var nextOffset = stationOffset + item.Count * 100d / Math.Max(1, machineTotal);
+        stationStops.Add($"{item.Color} {stationOffset.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}% {nextOffset.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}%");
+        stationOffset = nextOffset;
+    }
+    var stationGradient = stationStops.Count == 0 ? "conic-gradient(#e9eff7 0 100%)" : $"conic-gradient({string.Join(", ", stationStops)})";
 }
 <div class="dashboard-page">
     <div class="dashboard-toolbar">
@@ -31,17 +59,83 @@
                 <article class="dashboard-card kpi-card"><span class="kpi-icon mint">▣</span><span>Gaming Sessions</span><strong>@(Model.CanViewGaming ? Model.GamingSessionsToday.ToString("N0") : "Restricted")</strong><small class="positive">Today</small></article>
                 <article class="dashboard-card kpi-card"><span class="kpi-icon sky">▥</span><span>Expiring Renewals</span><strong>@(Model.CanViewMemberships ? Model.ExpiringMembers.ToString("N0") : "Restricted")</strong><small class="positive">Next 30 days</small></article>
                 <article class="dashboard-card kpi-card"><span class="kpi-icon green">🎮</span><span>Stations Online</span><strong>@(Model.CanViewGaming ? Model.MachinesOnline.ToString("N0") : "Restricted")</strong><small class="positive">Live machine status</small></article>
-                <article class="dashboard-card kpi-card"><span class="kpi-icon sky">🧪</span><span>Synthetic TEST Gamers</span><strong>@(Model.CanViewMembers ? Model.SyntheticGamerCount.ToString("N0") : "Restricted")</strong><small>@(Model.SyntheticRenewalsNext30Days.ToString("N0") + " renewals in next 30 days")</small></article>
+                <article class="dashboard-card kpi-card"><span class="kpi-icon sky">♧</span><span>Guest & Visitor Entries</span><strong>@(Model.CanViewVenueAccess ? Model.VisitorsToday.ToString("N0") : "Restricted")</strong><small>Today · PostgreSQL live count</small></article>
+            </section>
+
+            <section class="dashboard-charts" aria-label="Live business charts">
+                <article class="dashboard-card chart-card">
+                    <div class="panel-heading"><h2>Completed Payments · 7 Days</h2><span class="chart-kind">Line chart</span></div>
+                    @if (!Model.CanViewFinancialData) { <p class="chart-empty">Payment chart is restricted for your account.</p> }
+                    else if (Model.CompletedPaymentsByDay.Sum(point => point.Count) == 0) { <p class="chart-empty">No completed payments recorded in the last 7 days yet.</p> }
+                    else
+                    {
+                        <svg class="dashboard-line-chart" viewBox="0 0 700 260" role="img" aria-label="Daily completed payment counts for the last seven days">
+                            <line x1="0" y1="220" x2="700" y2="220" class="chart-gridline" />
+                            <line x1="0" y1="130" x2="700" y2="130" class="chart-gridline" />
+                            <line x1="0" y1="40" x2="700" y2="40" class="chart-gridline" />
+                            <polyline points="@paymentPoints" class="dashboard-line" />
+                            @for (var index = 0; index < Model.CompletedPaymentsByDay.Count; index++)
+                            {
+                                var point = Model.CompletedPaymentsByDay[index];
+                                var x = (int)Math.Round(index * 700d / Math.Max(1, Model.CompletedPaymentsByDay.Count - 1));
+                                var y = 220 - (int)Math.Round(point.Count * 180d / paymentMax);
+                                <circle cx="@x" cy="@y" r="5" class="dashboard-line-point"><title>@point.Date.ToString("ddd, dd MMM"): @point.Count completed payments</title></circle>
+                            }
+                        </svg>
+                        <div class="chart-day-labels">@foreach (var point in Model.CompletedPaymentsByDay) { <span>@point.Date.ToString("ddd")</span> }</div>
+                    }
+                </article>
+                <article class="dashboard-card chart-card">
+                    <div class="panel-heading"><h2>Gaming Sessions · 7 Days</h2><span class="chart-kind">Bar chart</span></div>
+                    @if (!Model.CanViewGaming) { <p class="chart-empty">Gaming chart is restricted for your account.</p> }
+                    else if (Model.GamingSessionsByDay.Sum(point => point.Count) == 0) { <p class="chart-empty">No gaming sessions recorded in the last 7 days yet.</p> }
+                    else
+                    {
+                        <div class="dashboard-bars" role="img" aria-label="Daily gaming session counts for the last seven days">
+                            @foreach (var point in Model.GamingSessionsByDay)
+                            {
+                                var height = point.Count == 0 ? 0 : Math.Max(5, (int)Math.Round(point.Count * 100d / sessionMax));
+                                <div class="dashboard-bar-item"><span class="bar-value">@point.Count</span><div class="dashboard-bar-track"><i style="height: @height%"></i></div><span class="bar-label">@point.Date.ToString("ddd")</span></div>
+                            }
+                        </div>
+                    }
+                </article>
+                <article class="dashboard-card chart-card">
+                    <div class="panel-heading"><h2>Membership Status</h2><span class="chart-kind">Donut chart</span></div>
+                    @if (!Model.CanViewMemberships) { <p class="chart-empty">Membership chart is restricted for your account.</p> }
+                    else if (membershipTotal == 0) { <p class="chart-empty">No member records available for this chart.</p> }
+                    else
+                    {
+                        <div class="donut-chart-layout"><div class="dashboard-donut" style="background: @membershipGradient" role="img" aria-label="Membership status breakdown"><span><strong>@membershipTotal.ToString("N0")</strong><small>members</small></span></div>
+                            <ul class="chart-legend">@foreach (var item in Model.MembershipStatusBreakdown) { var color = membershipColors.TryGetValue(item.Category, out var value) ? value : "#1684d8"; <li><i style="background-color: @color"></i><span>@item.Category</span><strong>@item.Count.ToString("N0")</strong></li> }</ul>
+                        </div>
+                    }
+                </article>
+                <article class="dashboard-card chart-card">
+                    <div class="panel-heading"><h2>Gaming Station Availability</h2><span class="chart-kind">Pie chart</span></div>
+                    @if (!Model.CanViewGaming) { <p class="chart-empty">Station chart is restricted for your account.</p> }
+                    else if (machineTotal == 0) { <p class="chart-empty">No gaming stations recorded yet.</p> }
+                    else
+                    {
+                        <div class="pie-chart-layout"><div class="dashboard-pie" style="background: @stationGradient" role="img" aria-label="Gaming station status breakdown"></div>
+                            <ul class="chart-legend"><li><i class="legend-green"></i><span>Online</span><strong>@Model.MachinesOnline.ToString("N0")</strong></li><li><i class="legend-blue"></i><span>In Use</span><strong>@Model.MachinesInUse.ToString("N0")</strong></li><li><i class="legend-amber"></i><span>Maintenance</span><strong>@Model.MachinesMaintenance.ToString("N0")</strong></li><li><i class="legend-red"></i><span>Offline</span><strong>@Model.MachinesOffline.ToString("N0")</strong></li></ul>
+                        </div>
+                    }
+                </article>
             </section>
 
             <section class="analytics-grid" aria-label="Business summaries">
                 <article class="dashboard-card panel-card"><div class="panel-heading"><h2><span class="panel-icon blue">FX</span>Revenue Summary</h2><a asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="payments-finance">View ledger →</a></div><div class="chart-summary"><strong>@(Model.CanViewFinancialData ? (string.IsNullOrEmpty(revenueMonthDisplay) ? "No verified records" : revenueMonthDisplay) : "Restricted")</strong></div><p class="small text-secondary mt-2 mb-0">Completed payments grouped by their recorded currency · current month.</p>@if (Model.CanViewFinancialData && Model.CompletedPaymentsMissingCurrency > 0) { <p class="small text-warning mt-2 mb-0">@Model.CompletedPaymentsMissingCurrency completed payment(s) have no currency recorded; these amounts are withheld from totals.</p> }</article>
                 <article class="dashboard-card panel-card"><div class="panel-heading"><h2><span class="panel-icon green">♟</span>Membership Health</h2><a asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="memberships">View memberships →</a></div><div class="chart-summary"><strong>@(Model.CanViewMemberships ? Model.ActiveMembers.ToString("N0") : "Restricted")</strong></div><p class="small text-secondary mt-2 mb-0">@(Model.CanViewMemberships ? $"{Model.ExpiringMembers:N0} expiring soon · {Model.ExpiredMembers:N0} expired" : "Membership metrics are restricted for your account.")</p></article>
-                <article class="dashboard-card panel-card venue-panel"><div class="panel-heading"><h2><span class="panel-icon blue">▣</span>Venue Performance</h2><a asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="venues">View all →</a></div><div class="empty-state py-3"><p class="small text-secondary mb-0">Venue occupancy data is not configured in the database yet.</p></div></article>
+                <article class="dashboard-card panel-card venue-panel"><div class="panel-heading"><h2><span class="panel-icon blue">▣</span>Venue Performance</h2><a asp-controller="VenueAccess" asp-action="Index">View all →</a></div>
+                    @if (!Model.CanViewVenueAccess) { <p class="small text-secondary mt-3 mb-0">Venue occupancy is restricted for your account.</p> }
+                    else if (Model.VenueOccupancy.Count == 0) { <p class="small text-secondary mt-3 mb-0">No active venues are available for this account.</p> }
+                    else { @foreach (var venue in Model.VenueOccupancy) { var occupancyPercent = venue.OccupancyPercent is decimal value ? (int)Math.Clamp(Math.Round(value), 0, 100) : 0; <div class="venue-summary-row"><div class="d-flex justify-content-between gap-2"><strong>@venue.Venue</strong><span>@venue.CurrentOccupancy.ToString("N0")@(venue.Capacity.HasValue ? $" / {venue.Capacity.Value:N0}" : " people")</span></div><div class="venue-capacity-progress"><i style="width: @occupancyPercent%"></i></div><small>@(venue.Capacity.HasValue ? $"{occupancyPercent}% capacity · " : "Capacity not configured · ")@venue.VisitorsToday.ToString("N0") visitors today</small></div> } }
+                </article>
             </section>
 
             <section class="operations-grid" aria-label="Operations and activity">
-                <article class="dashboard-card panel-card"><div class="panel-heading"><h2><span class="panel-icon green">🎮</span>Gaming Station Status</h2><a asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="gaming-stations">View all →</a></div>
+                <article class="dashboard-card panel-card"><div class="panel-heading"><h2><span class="panel-icon green">🎮</span>Gaming Station Status</h2><a asp-controller="GamingOperations" asp-action="Stations">View all →</a></div>
                     @if (Model.CanViewGaming && machineTotal > 0) { <div class="station-stats"><div><div class="donut" style="background:conic-gradient(#09bd5e 0 @onlinePercent%, #e8eef6 @onlinePercent% 100%)"><b>@Model.MachinesOnline</b></div><strong>Online</strong></div><div><div class="donut" style="background:conic-gradient(#087bf1 0 @inUsePercent%, #e8eef6 @inUsePercent% 100%)"><b>@Model.MachinesInUse</b></div><strong>In Use</strong></div><div><div class="donut" style="background:conic-gradient(#ffad35 0 @maintenancePercent%, #e8eef6 @maintenancePercent% 100%)"><b>@Model.MachinesMaintenance</b></div><strong>Maintenance</strong></div><div><div class="donut" style="background:conic-gradient(#9aa9bd 0 @offlinePercent%, #e8eef6 @offlinePercent% 100%)"><b>@Model.MachinesOffline</b></div><strong>Offline</strong></div></div> }
                     else { <p class="small text-secondary mt-4">@(Model.CanViewGaming ? "No gaming stations recorded." : "Gaming station data is restricted.")</p> }
                 </article>
@@ -49,7 +143,7 @@
                     @if (Model.CanViewFinancialData && Model.RecentTransactions.Count > 0) { <div class="table-responsive"><table class="transactions-table"><thead><tr><th>Date</th><th>Member</th><th>Type</th><th>Amount</th><th>Status</th></tr></thead><tbody>@foreach (var transaction in Model.RecentTransactions) { <tr><td>@transaction.CreatedAt.ToLocalTime().ToString("dd MMM")</td><td>@transaction.MemberName</td><td>@transaction.Type</td><td>@transaction.Amount.ToString("N2") @(transaction.CurrencyCode ?? "Currency not recorded")</td><td><span class="status-pill">@transaction.Status</span></td></tr> }</tbody></table></div> }
                     else { <p class="small text-secondary mt-4">@(Model.CanViewFinancialData ? "No payment transactions recorded." : "Financial records are restricted.")</p> }
                 </article>
-                <article class="dashboard-card panel-card"><div class="panel-heading"><h2><span class="panel-icon blue">▧</span>Upcoming Events</h2><a asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="tickets-events">View calendar →</a></div>
+                <article class="dashboard-card panel-card"><div class="panel-heading"><h2><span class="panel-icon blue">▧</span>Upcoming Events</h2><a asp-controller="Events" asp-action="Index">View calendar →</a></div>
                     @if (Model.CanViewEvents && Model.UpcomingEvents.Count > 0) { @foreach (var eventRecord in Model.UpcomingEvents) { <div class="event-row"><span class="event-thumb tournament">▧</span><div><strong>@eventRecord.Name</strong><small>@(eventRecord.ScheduledAt?.ToLocalTime().ToString("ddd, dd MMM · h:mm tt") ?? "Date not set") · @(eventRecord.Venue ?? "Venue not set")</small></div></div> } }
                     else { <p class="small text-secondary mt-4">@(Model.CanViewEvents ? "No upcoming events recorded." : "Event information is restricted.")</p> }
                 </article>
@@ -58,18 +152,19 @@
             <section class="bottom-grid" aria-label="Quick actions and system status">
                 <article class="club-promo"><div class="promo-content"><span>CLUBNEX · PLAY · CONNECT · BELONG</span><h2>Experience More<br />at CLUBNEX</h2><p>Club operations, connected to live PostgreSQL data.</p><a asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="organization">Explore club →</a></div></article>
                 <article class="dashboard-card panel-card quick-actions"><div class="panel-heading"><h2><span class="panel-icon blue">⚡</span>Quick Actions</h2></div><div class="quick-action-list">
-                    @if (isAdministrator) { <a asp-controller="Contacts" asp-action="Create"><span>♟</span>Add Member</a><a asp-controller="Modules" asp-action="Create" asp-route-moduleSlug="bookings"><span>🎮</span>Book Station</a><a asp-controller="Modules" asp-action="Create" asp-route-moduleSlug="tickets-events"><span>▧</span>Create Event</a> }
+                    @if (isAdministrator) { <a asp-controller="Contacts" asp-action="Create"><span>♟</span>Add Member</a><a asp-controller="GamingOperations" asp-action="Bookings"><span>🎮</span>Book Station</a><a asp-controller="Events" asp-action="Create"><span>▧</span>Create Event</a> }
+                    @if (Model.CanViewVenueAccess) { <a asp-controller="VenueAccess" asp-action="Index"><span>▣</span>Venue Entry & Occupancy</a> }
                     <a asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="reports-analytics"><span>▥</span>View Reports</a>
                 </div></article>
                 <article class="dashboard-card panel-card health-panel"><div class="panel-heading"><h2><span class="panel-icon green">✓</span>System Health</h2></div><div class="health-banner"><span>●</span>PostgreSQL connected</div><p><span>✓</span>Authentication active</p><p><span>✓</span>Permission checks enabled</p></article>
             </section>
         </main>
 
-        <aside class="assistant-panel" aria-label="NEXA data assistant">
-            <div class="assistant-header"><span>✨ NEXA AI Assistant</span><small><i></i>Live CRM data</small></div>
+        <aside class="assistant-panel" aria-label="NEXO AI assistant">
+            <div class="assistant-header"><span>✨ NEXO AI Assistant</span><small><i></i>Live CRM data</small></div>
             <div class="assistant-body">
                 <div class="robot-illustration" aria-hidden="true"><span class="robot-sparkle sparkle-one">✦</span><span class="robot-sparkle sparkle-two">✦</span><div class="robot-head"><i class="robot-eye"></i><i class="robot-eye"></i><span class="robot-smile"></span></div><div class="robot-body">✦</div><div class="robot-arm"></div></div>
-                <h2>REXO</h2><p>Hello @User.Identity?.Name! I’m REXO. How can I help you today?</p>
+                <h2>NEXO AI</h2><p>Hello @User.Identity?.Name! I’m NEXO AI. How can I help you today?</p>
                 <p class="small text-secondary">Data-only assistant. A generative AI provider is not configured; responses below use permitted live CRM summaries only.</p>
                 <div id="assistantHistory" class="assistant-history" aria-live="polite"></div>
                 @if (Model.CanViewFinancialData) { <button type="button" class="assistant-prompt" data-assistant-question="Summarize today’s revenue"><span>▥</span>Summarize today’s revenue</button> }
@@ -77,7 +172,7 @@
                 @if (Model.CanViewGaming) { <button type="button" class="assistant-prompt" data-assistant-question="How many gaming stations are available?"><span>🎮</span>Check station availability</button> }
                 @if (Model.CanViewEvents) { <button type="button" class="assistant-prompt" data-assistant-question="What events are coming up?"><span>▧</span>Upcoming events</button> }
                 <form id="assistantForm" class="assistant-input" asp-controller="NexaAssistant" asp-action="Ask" method="post">
-                    @Html.AntiForgeryToken()<input name="Question" maxlength="500" required placeholder="Ask about your business..." aria-label="Ask REXO a business question" /><button type="submit" aria-label="Send question">➤</button>
+                    @Html.AntiForgeryToken()<input name="Question" maxlength="500" required placeholder="Ask about your business..." aria-label="Ask NEXO AI a business question" /><button type="submit" aria-label="Send question">➤</button>
                 </form>
                 <div id="assistantStatus" class="small text-secondary mt-2" role="status">Generative AI is not configured.</div>
             </div>

@@ -1,6 +1,7 @@
 @model IReadOnlyList<CrmApp.Models.NavigationModule>
 @{
 	var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+	var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
 	var currentModule = ViewContext.RouteData.Values["moduleSlug"]?.ToString();
 	var icons = new Dictionary<string, string>(StringComparer.Ordinal)
 	{
@@ -19,6 +20,11 @@
 		"dashboard" => currentController == "Home",
 		"members" => currentController is "Contacts" or "Gamers",
 		"users-access" => currentController == "Access",
+		"bookings" => currentController == "GamingOperations" && currentAction == "Bookings",
+		"gaming-stations" => currentController == "GamingOperations" && currentAction == "Stations",
+		"gaming-sessions" => currentController == "GamingOperations" && currentAction == "Sessions",
+		"venues" => currentController == "VenueAccess",
+		"customer-support" => currentController == "Support",
 		_ => string.Equals(currentModule, module.Slug, StringComparison.OrdinalIgnoreCase)
 	};
 	var icon = icons.TryGetValue(module.Slug, out var value) ? value : "•";
@@ -34,6 +40,30 @@
 	else if (module.Slug == "users-access")
 	{
 		<a class="sidebar-link @(active ? "active" : "")" asp-controller="Access" asp-action="Index"><span>@icon</span>@module.Title</a>
+	}
+	else if (module.Slug == "venues")
+	{
+		<a class="sidebar-link @(active ? "active" : "")" asp-controller="VenueAccess" asp-action="Index"><span>@icon</span>@module.Title</a>
+	}
+	else if (module.Slug == "tickets-events")
+	{
+		<a class="sidebar-link @(currentController == "Events" ? "active" : "")" asp-controller="Events" asp-action="Index"><span>@icon</span>@module.Title</a>
+	}
+	else if (module.Slug == "bookings")
+	{
+		<a class="sidebar-link @(active ? "active" : "")" asp-controller="GamingOperations" asp-action="Bookings"><span>@icon</span>@module.Title</a>
+	}
+	else if (module.Slug == "gaming-stations")
+	{
+		<a class="sidebar-link @(active ? "active" : "")" asp-controller="GamingOperations" asp-action="Stations"><span>@icon</span>@module.Title</a>
+	}
+	else if (module.Slug == "gaming-sessions")
+	{
+		<a class="sidebar-link @(active ? "active" : "")" asp-controller="GamingOperations" asp-action="Sessions"><span>@icon</span>@module.Title</a>
+	}
+	else if (module.Slug == "customer-support")
+	{
+		<a class="sidebar-link @(active ? "active" : "")" asp-controller="Support" asp-action="Index"><span>@icon</span>@module.Title</a>
 	}
 	else
 	{

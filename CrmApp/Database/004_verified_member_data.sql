@@ -47,9 +47,13 @@ CREATE TABLE IF NOT EXISTS clubcrm.membership_packages (
 	fee numeric(12,2) NOT NULL CHECK (fee >= 0),
 	duration_days integer NOT NULL CHECK (duration_days > 0),
 	is_active boolean NOT NULL DEFAULT true,
+	is_test boolean NOT NULL DEFAULT false,
 	created_at timestamptz NOT NULL DEFAULT now(),
 	updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE clubcrm.membership_packages
+	ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false;
 
 ALTER TABLE clubcrm.memberships
 	ADD COLUMN IF NOT EXISTS package_id integer REFERENCES clubcrm.membership_packages(id) ON DELETE RESTRICT;

@@ -34,7 +34,7 @@ public sealed class PermissionAuthorizationFilter(AccessControlStore accessContr
         if (!allowed)
         {
             context.Result = permission.Value.Action is "create" or "edit" or "delete" or "approve" or "export" or "manage"
-                ? new ObjectResult("Only an authorized administrator can perform this action.") { StatusCode = StatusCodes.Status403Forbidden }
+                ? new ObjectResult("Your account does not have permission to perform this action.") { StatusCode = StatusCodes.Status403Forbidden }
                 : new ForbidResult();
         }
     }
@@ -78,6 +78,46 @@ public sealed class PermissionAuthorizationFilter(AccessControlStore accessContr
             };
         }
 
+        if (controller == "MemberOperations")
+        {
+            return action switch
+            {
+                "Index" => ("members", "view"),
+                "RedeemReward" => ("rewards", "manage"),
+                _ => ("members", "edit")
+            };
+        }
+
+        if (controller == "GamingOperations")
+        {
+            return action switch
+            {
+                "Bookings" => ("bookings", "view"),
+                "CreateBooking" => ("bookings", "create"),
+                "ConfirmBooking" or "RescheduleBooking" or "CancelBooking" => ("bookings", "edit"),
+                "Stations" => ("gaming-stations", "view"),
+                "SaveStation" => ("gaming-stations", "manage"),
+                "Sessions" => ("gaming-sessions", "view"),
+                "StartSession" => ("gaming-sessions", "create"),
+                "PauseSession" or "ResumeSession" or "CompleteSession" => ("gaming-sessions", "edit"),
+                _ => ("gaming-sessions", "manage")
+            };
+        }
+
+        if (controller == "Events")
+        {
+            var operation = action switch
+            {
+                "Index" or "Details" or "Ticket" or "Qr" or "Scan" or "Scanner" => "view",
+                "Create" or "Issue" => "create",
+                "Edit" => "edit",
+                "CancelTicket" => "edit",
+                "CheckIn" or "ConfirmPayment" or "RefundTicket" => "approve",
+                _ => "manage"
+            };
+            return ("tickets-events", operation);
+        }
+
         if (controller == "Modules")
         {
             var module = routeValues.TryGetValue("moduleSlug", out var value) ? value?.ToString() : null;
@@ -95,6 +135,29 @@ public sealed class PermissionAuthorizationFilter(AccessControlStore accessContr
                 _ => "manage"
             };
             return (module, operation);
+        }
+
+        if (controller == "VenueAccess")
+        {
+            return action switch
+            {
+                "Index" => ("venues", "view"),
+                "CheckIn" => ("venues", "create"),
+                "CheckOut" => ("venues", "edit"),
+                "SetCapacity" => ("venues", "manage"),
+                _ => ("venues", "manage")
+            };
+        }
+
+        if (controller == "Support")
+        {
+            return action switch
+            {
+                "Index" or "Details" => ("customer-support", "view"),
+                "Create" => ("customer-support", "create"),
+                "Update" or "AddComment" => ("customer-support", "edit"),
+                _ => ("customer-support", "manage")
+            };
         }
 
         if (controller == "Access")

@@ -1,0 +1,46 @@
+@model MemberOperationsViewModel
+@{
+	ViewData["Title"] = "Member operations";
+}
+<div class="crm-heading d-flex justify-content-between align-items-center gap-3 mb-4">
+	<div><p class="eyebrow mb-1">VERIFIED MEMBER ACTIVITY</p><h1 class="h2 mb-1">@Model.MemberName</h1><p class="text-secondary mb-0"><code>@Model.MemberNumber</code> · @Model.MemberStatus</p></div>
+	<a class="btn btn-outline-secondary" asp-controller="Contacts" asp-action="Index">Back to members</a>
+</div>
+@if (TempData["Success"] is string success) { <div class="alert alert-success">@success</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger">@error</div> }
+<div class="row g-3 mb-4">
+	<div class="col-md-4"><div class="metric-card"><span>Membership</span><strong>@(Model.MembershipCategory ?? "None")</strong><div class="small text-secondary">Expires @(Model.MembershipExpiresAt?.ToLocalTime().ToString("dd MMM yyyy") ?? "not recorded")</div></div></div>
+	<div class="col-md-4"><div class="metric-card"><span>Loyalty balance</span><strong>@Model.LoyaltyBalance pts</strong></div></div>
+	<div class="col-md-4"><div class="metric-card"><span>Ticket balance</span><strong>@Model.TicketBalance</strong><div class="small text-secondary">@Model.ETicketBalance e-tickets</div></div></div>
+</div>
+<div class="alert alert-info">Only record activity supported by a verified payment, member instruction, or authorized business record. Renewal requests remain pending until staff confirms receipt; this screen does not charge a payment method.</div>
+<div class="row g-4 mb-4">
+	<div class="col-lg-4"><div class="card h-100 border-0 shadow-sm"><div class="card-body"><h2 class="h5">Request membership renewal</h2>
+		@if (Model.Packages.Count == 0) { <p class="text-secondary">No active membership packages are configured.</p> } else {
+		<form asp-action="RequestRenewal" method="post"><input type="hidden" name="MemberId" value="@Model.MemberId" /><input type="hidden" name="IdempotencyKey" value="@Guid.NewGuid()" />
+			<label class="form-label" for="packageId">Package</label><select class="form-select mb-3" id="packageId" name="PackageId" required>@foreach(var package in Model.Packages){<option value="@package.Id">@package.Name · @package.Category · @package.CurrencyCode @package.Fee.ToString("0.00") / @package.DurationDays days</option>}</select>
+			<label class="form-label" for="paymentMethod">Payment record method</label><select class="form-select mb-3" id="paymentMethod" name="PaymentMethod"><option>Manual</option><option>Cash</option><option>Card</option><option>Bank Transfer</option></select>
+			<button class="btn btn-primary" type="submit">Record pending renewal</button>
+		</form>}
+	</div></div></div>
+	<div class="col-lg-4"><div class="card h-100 border-0 shadow-sm"><div class="card-body"><h2 class="h5">Adjust loyalty points</h2><form asp-action="AdjustLoyalty" method="post"><input type="hidden" name="MemberId" value="@Model.MemberId" /><input type="hidden" name="IdempotencyKey" value="@Guid.NewGuid()" />
+		<label class="form-label" for="pointsChange">Points change</label><input class="form-control mb-3" id="pointsChange" name="PointsChange" type="number" min="-100000" max="100000" required />
+		<label class="form-label" for="pointsReason">Reason / source</label><input class="form-control mb-3" id="pointsReason" name="Reason" maxlength="160" required />
+		<button class="btn btn-primary" type="submit">Record points</button></form></div></div></div>
+	<div class="col-lg-4"><div class="card h-100 border-0 shadow-sm"><div class="card-body"><h2 class="h5">Redeem configured reward</h2>
+		@if(Model.Rewards.Count==0){<p class="text-secondary">No live rewards are configured. TEST rewards are intentionally hidden.</p>}else{<form asp-action="RedeemReward" method="post"><input type="hidden" name="MemberId" value="@Model.MemberId"/><input type="hidden" name="IdempotencyKey" value="@Guid.NewGuid()"/><label class="form-label" for="rewardId">Reward</label><select class="form-select mb-3" id="rewardId" name="RewardId" required>@foreach(var reward in Model.Rewards){<option value="@reward.Id">@reward.Name · @reward.PointsCost points</option>}</select><button class="btn btn-primary" type="submit">Redeem points</button></form>}
+	</div></div></div>
+	<div class="col-lg-4"><div class="card h-100 border-0 shadow-sm"><div class="card-body"><h2 class="h5">Record ticket activity</h2><form asp-action="RecordTickets" method="post"><input type="hidden" name="MemberId" value="@Model.MemberId" /><input type="hidden" name="IdempotencyKey" value="@Guid.NewGuid()" />
+		<label class="form-label" for="operation">Operation</label><select class="form-select mb-3" id="operation" name="Operation"><option>Earned</option><option>Redeemed</option><option>Expired</option></select>
+		<label class="form-label" for="quantity">Quantity</label><input class="form-control mb-3" id="quantity" name="Quantity" type="number" min="1" max="100000" required />
+		<label class="form-label" for="ticketReason">Reason / source</label><input class="form-control mb-3" id="ticketReason" name="Reason" maxlength="160" required />
+		<div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="isElectronic" name="IsElectronic" value="true" /><label class="form-check-label" for="isElectronic">Electronic tickets</label></div>
+		<button class="btn btn-primary" type="submit">Record tickets</button></form></div></div></div>
+</div>
+<div class="card border-0 shadow-sm mb-4"><div class="card-body"><h2 class="h5">Recent payments and renewals</h2>
+@if(Model.Payments.Count==0){<p class="text-secondary mb-0">No payment records for this member.</p>}else{<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Reference</th><th>Type</th><th>Amount</th><th>Method</th><th>Status</th><th>Date</th><th></th></tr></thead><tbody>
+@foreach(var payment in Model.Payments){<tr><td><code>@payment.Reference</code></td><td>@payment.Type</td><td>@(payment.CurrencyCode ?? "Currency not configured") @payment.Amount.ToString("0.00")</td><td>@payment.Method</td><td>@payment.Status</td><td>@payment.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</td><td>@if(payment.Type=="Membership Renewal"&&payment.Status=="Pending"){<form asp-action="ConfirmRenewal" method="post" onsubmit="return confirm('Confirm only after verifying receipt of payment.');"><input type="hidden" name="memberId" value="@Model.MemberId"/><input type="hidden" name="paymentId" value="@payment.Id"/><button class="btn btn-sm btn-outline-success">Confirm verified receipt</button></form>}</td></tr>}
+</tbody></table></div>}
+</div></div>
+<div class="row g-4"><div class="col-lg-6"><div class="card border-0 shadow-sm"><div class="card-body"><h2 class="h5">Points history</h2>@if(Model.PointsLedger.Count==0){<p class="text-secondary">No loyalty transactions.</p>}else{<ul class="list-group list-group-flush">@foreach(var item in Model.PointsLedger){<li class="list-group-item d-flex justify-content-between"><span>@item.Reason <small class="text-secondary">@item.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</small></span><strong class="@(item.Change<0?"text-danger":"text-success")">@item.Change</strong></li>}</ul>}</div></div></div>
+<div class="col-lg-6"><div class="card border-0 shadow-sm"><div class="card-body"><h2 class="h5">Ticket history</h2>@if(Model.TicketLedger.Count==0){<p class="text-secondary">No ticket activity.</p>}else{<ul class="list-group list-group-flush">@foreach(var item in Model.TicketLedger){<li class="list-group-item d-flex justify-content-between"><span>@item.Operation · @item.Reason <small class="text-secondary">@item.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</small></span><strong>@(item.Operation=="Earned"?"+":"−")@item.Quantity @(item.IsElectronic?"e-tix":"tickets")</strong></li>}</ul>}</div></div></div></div>

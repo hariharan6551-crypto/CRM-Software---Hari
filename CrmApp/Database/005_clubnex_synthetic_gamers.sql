@@ -26,19 +26,24 @@ SET minimum_points = EXCLUDED.minimum_points,
 	is_active = EXCLUDED.is_active;
 
 INSERT INTO clubcrm.membership_packages
-	(id, name, category, fee, duration_days, is_active)
+	(id, name, category, fee, duration_days, is_active, is_test)
 VALUES
-	(1, 'TEST Bronze Monthly', 'Bronze', 299, 30, true),
-	(2, 'TEST Silver Quarterly', 'Silver', 799, 90, true),
-	(3, 'TEST Gold Half-Year', 'Gold', 1499, 180, true),
-	(4, 'TEST Platinum Annual', 'Platinum', 2499, 365, true),
-	(5, 'TEST Diamond Annual', 'Diamond', 3999, 365, true)
+	(1, 'TEST Bronze Monthly', 'Bronze', 299, 30, true, true),
+	(2, 'TEST Silver Quarterly', 'Silver', 799, 90, true, true),
+	(3, 'TEST Gold Half-Year', 'Gold', 1499, 180, true, true),
+	(4, 'TEST Platinum Annual', 'Platinum', 2499, 365, true, true),
+	(5, 'TEST Diamond Annual', 'Diamond', 3999, 365, true, true)
 ON CONFLICT (id) DO UPDATE
 SET name = EXCLUDED.name,
 	category = EXCLUDED.category,
 	fee = EXCLUDED.fee,
 	duration_days = EXCLUDED.duration_days,
-	is_active = EXCLUDED.is_active;
+	is_active = EXCLUDED.is_active,
+	is_test = true;
+
+SELECT setval(pg_get_serial_sequence('clubcrm.membership_packages', 'id'),
+	COALESCE(MAX(id), 1), MAX(id) IS NOT NULL)
+FROM clubcrm.membership_packages;
 
 CREATE TABLE IF NOT EXISTS clubnex.gamers (
 	gamer_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

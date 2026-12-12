@@ -1,0 +1,41 @@
+@model SupportTicketDetailsViewModel
+@{
+	ViewData["Title"] = $"Support case · {Model.Ticket.Subject}";
+}
+<div class="module-page">
+	<div class="module-heading">
+		<div><a asp-action="Index" class="module-back">← Support queue</a><p class="module-kicker">CASE HISTORY · @Model.Ticket.Venue</p><h1>@Model.Ticket.Subject</h1><p class="text-secondary mb-0">@Model.Ticket.CustomerName@(Model.Ticket.CustomerEmail is null ? "" : $" · {Model.Ticket.CustomerEmail}") · Created @Model.Ticket.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, h:mm tt")</p></div>
+		<span class="badge fs-6 @(Model.Ticket.Priority == "Urgent" ? "text-bg-danger" : Model.Ticket.Priority == "High" ? "text-bg-warning" : "text-bg-light")">@Model.Ticket.Priority priority</span>
+	</div>
+	@if (ViewBag.Success is string success) { <div class="alert alert-success" role="status">@success</div> }
+	@if (ViewBag.Error is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+	<div class="row g-4 align-items-start">
+		<section class="col-12 col-xl-8" aria-labelledby="caseHistoryHeading">
+			<article class="card border-0 shadow-sm mb-4"><div class="card-body p-4"><div class="d-flex flex-wrap justify-content-between gap-2"><h2 class="h5" id="caseHistoryHeading">Case details</h2><span class="badge text-bg-light">@Model.Ticket.Category</span></div><p class="mb-0" style="white-space:pre-wrap">@Model.Description</p></div></article>
+			<article class="card border-0 shadow-sm"><div class="card-body p-4"><h2 class="h5">Internal case history</h2>
+				@if (Model.Comments.Count == 0) { <p class="text-secondary">No staff updates have been recorded yet.</p> }
+				<ol class="list-unstyled d-grid gap-3 mb-4">
+					@foreach (var comment in Model.Comments)
+					{
+						<li class="rounded-3 border bg-light p-3"><div class="d-flex flex-wrap justify-content-between gap-2"><strong>@comment.Author</strong><time class="small text-secondary" datetime="@comment.CreatedAt.ToString("O")">@comment.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, h:mm tt")</time></div><p class="mb-0 mt-2" style="white-space:pre-wrap">@comment.Body</p></li>
+					}
+				</ol>
+				@if (Model.Ticket.Status != "Closed")
+				{
+					<form asp-action="AddComment" method="post"><input type="hidden" name="TicketId" value="@Model.Ticket.Id" /><label class="form-label" for="caseComment">Add internal note</label><textarea class="form-control mb-3" id="caseComment" name="Body" maxlength="3000" rows="3" required></textarea><button class="btn btn-primary" type="submit">Add note</button></form>
+				}
+				else { <p class="small text-secondary mb-0">This case is closed. Reopen it to add a staff note.</p> }
+			</div></article>
+		</section>
+		<aside class="col-12 col-xl-4" aria-label="Case management">
+			<section class="card border-0 shadow-sm"><div class="card-body p-4"><h2 class="h5">Assignment & status</h2><p class="small text-secondary">Changes are recorded in the internal case history.</p>
+				<form asp-action="Update" method="post"><input type="hidden" name="Id" value="@Model.Ticket.Id" />
+					<div class="mb-3"><label class="form-label" for="caseStatus">Status</label><select class="form-select" id="caseStatus" name="Status">@foreach (var status in Model.Statuses) { <option value="@status" selected="@(Model.Ticket.Status == status)">@status</option> }</select></div>
+					<div class="mb-3"><label class="form-label" for="caseAssignee">Assigned staff</label><select class="form-select" id="caseAssignee" name="AssignedToUserId"><option value="">Unassigned</option>@foreach (var staff in Model.Staff) { <option value="@staff.Id" selected="@(Model.Ticket.AssigneeId == staff.Id)">@staff.DisplayName</option> }</select></div>
+					<button class="btn btn-primary" type="submit">Save changes</button>
+				</form>
+				<hr /><dl class="row small mb-0"><dt class="col-5">Current status</dt><dd class="col-7">@Model.Ticket.Status</dd><dt class="col-5">Last updated</dt><dd class="col-7">@Model.Ticket.UpdatedAt.ToLocalTime().ToString("dd MMM yyyy, h:mm tt")</dd></dl>
+			</div></section>
+		</aside>
+	</div>
+</div>

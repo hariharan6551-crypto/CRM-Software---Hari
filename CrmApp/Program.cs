@@ -93,11 +93,24 @@ builder.Services.AddRateLimiter(options =>
 });
 builder.Services.AddSingleton(dataSource);
 builder.Services.AddSingleton<ContactStore>();
+builder.Services.AddSingleton<MemberOperationsStore>();
+builder.Services.AddSingleton<EventTicketStore>();
+builder.Services.AddSingleton<GamingOperationsStore>();
+builder.Services.AddSingleton<SupportTicketStore>();
+builder.Services.AddSingleton<VenueAccessStore>();
 builder.Services.AddSingleton<ModuleRecordStore>();
 builder.Services.AddSingleton<GamerStore>();
 builder.Services.AddSingleton<DashboardStore>();
 
 var app = builder.Build();
+await using (var startupConnection = await dataSource.OpenConnectionAsync())
+{
+    await using var startupCommand = new NpgsqlCommand("SELECT 1", startupConnection);
+    await startupCommand.ExecuteScalarAsync();
+}
+app.Logger.LogInformation("PostgreSQL connection verified at startup for {DatabaseName} on {DatabaseHost}.",
+    string.IsNullOrWhiteSpace(databaseName) ? "clubconnect_crm" : databaseName,
+    string.IsNullOrWhiteSpace(databaseHost) ? "127.0.0.1" : databaseHost);
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
