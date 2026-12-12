@@ -1,0 +1,30 @@
+@model ModuleRecord
+@{
+	var module = (ClubModuleDefinition)ViewBag.Module;
+	ViewData["Title"] = $"Add {module.Title} record";
+}
+
+<div class="module-page module-form-page">
+	<div class="module-heading">
+		<div>
+			<a asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="@module.Slug" class="module-back">← Back to @module.Title</a>
+			<p class="module-kicker">CLUBNEX MANAGEMENT</p>
+			<h1>Add @module.Title record</h1>
+			<p class="text-secondary mb-0">Enter the information for this record.</p>
+		</div>
+	</div>
+	<section class="card border-0 shadow-sm form-card">
+		<div class="card-body p-4">
+			<form asp-controller="Modules" asp-action="Create" asp-route-moduleSlug="@module.Slug" method="post">
+				<partial name="_ModuleRecordForm" model="Model" />
+				<div class="d-flex gap-2 mt-4">
+					<button class="btn btn-primary" type="submit">Save record</button>
+					<a class="btn btn-outline-secondary" asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="@module.Slug">Cancel</a>
+				</div>
+			</form>
+		</div>
+	</section>
+</div>
+@section Scripts {
+	<partial name="_ValidationScriptsPartial" />
+}

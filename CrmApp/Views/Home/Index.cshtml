@@ -1,0 +1,146 @@
+﻿@{
+    ViewData["Title"] = "Enterprise Overview";
+}
+
+<div class="dashboard-page">
+    <div class="dashboard-toolbar">
+        <label class="global-search" for="dashboard-search">
+            <span aria-hidden="true">⌕</span>
+            <input id="dashboard-search" type="search" placeholder="Search members, bookings, events..." autocomplete="off" />
+        </label>
+        <select class="toolbar-select" aria-label="Select venue">
+            <option>All Venues</option>
+            <option>Riverside Club</option>
+            <option>City Gaming Hub</option>
+            <option>Westside Venue</option>
+        </select>
+        <select class="toolbar-select date-select" aria-label="Select date range">
+            <option>01 Apr 2025 – 30 Apr 2025</option>
+            <option>Last 7 days</option>
+            <option>Last 30 days</option>
+            <option>This year</option>
+        </select>
+        <button class="toolbar-icon notification-button" type="button" aria-label="Notifications" title="Notifications">♧<span class="notification-count">3</span></button>
+        <button class="profile-button" type="button" aria-label="Signed in as Sarah Mitchell">
+            <span class="avatar">SM</span><span class="profile-copy"><strong>Sarah Mitchell</strong><small>Administrator</small></span><span aria-hidden="true">⌄</span>
+        </button>
+    </div>
+
+    <div class="overview-heading">
+        <div>
+            <h1>Enterprise Overview</h1>
+            <p>Welcome back, Sarah! Here's what's happening across your club.</p>
+        </div>
+        <div class="live-state"><span class="live-dot"></span> Live System <small>Last updated: 30 Apr 2025, 08:45 PM</small><span aria-hidden="true">⟳</span></div>
+    </div>
+
+    <div class="dashboard-columns">
+        <div class="dashboard-main">
+            <section class="kpi-grid" aria-label="Key performance indicators">
+                <article class="dashboard-card kpi-card" data-dashboard-search="total members members"><div class="kpi-icon blue">♟</div><span>Total Members</span><strong>24,850</strong><small class="positive">↗ +12.8%</small><div class="sparkline spark-blue"><i></i></div></article>
+                <article class="dashboard-card kpi-card" data-dashboard-search="active memberships memberships"><div class="kpi-icon green">♛</div><span>Active Memberships</span><strong>18,420</strong><small class="positive">↗ +8.4%</small><div class="sparkline spark-green"><i></i></div></article>
+                <article class="dashboard-card kpi-card" data-dashboard-search="revenue payments finance"><div class="kpi-icon navy">＄</div><span>Today's Revenue</span><strong>₹8.42L</strong><small class="positive">↗ +14.2%</small><div class="sparkline spark-blue"><i></i></div></article>
+                <article class="dashboard-card kpi-card" data-dashboard-search="gaming sessions stations"><div class="kpi-icon mint">▣</div><span>Gaming Sessions</span><strong>1,286</strong><small class="positive">↗ +6.7%</small><div class="sparkline spark-green"><i></i></div></article>
+                <article class="dashboard-card kpi-card" data-dashboard-search="venue occupancy venues"><div class="kpi-icon sky">◔</div><span>Venue Occupancy</span><strong>78.5%</strong><small class="meter"><i style="width:78.5%"></i></small></article>
+                <article class="dashboard-card kpi-card" data-dashboard-search="pending renewals memberships"><div class="kpi-icon green">▦</div><span>Pending Renewals</span><strong>342</strong><small class="meter amber"><i style="width:42%"></i></small></article>
+            </section>
+
+            <section class="analytics-grid" aria-label="Analytics">
+                <article class="dashboard-card panel-card" data-dashboard-search="revenue trend payments finance">
+                    <div class="panel-heading"><h2><span class="panel-icon blue">▥</span>Revenue Trend</h2><button class="range-button" type="button">Last 30 Days⌄</button></div>
+                    <div class="chart-summary"><strong>₹25,48,210</strong><span class="positive">↗ +14.2%</span></div>
+                    <div class="line-chart" role="img" aria-label="Revenue increased over the last 30 days"><div class="chart-y-labels"><span>15L</span><span>10L</span><span>5L</span><span>0L</span></div><svg viewBox="0 0 360 128" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="revenueFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2784f5" stop-opacity=".2"/><stop offset="1" stop-color="#2784f5" stop-opacity="0"/></linearGradient></defs><path class="chart-area" d="M8 104 L42 91 L76 86 L110 68 L144 80 L178 55 L212 48 L246 63 L280 36 L314 50 L350 14 L350 122 L8 122 Z"/><path class="chart-line" d="M8 104 L42 91 L76 86 L110 68 L144 80 L178 55 L212 48 L246 63 L280 36 L314 50 L350 14"/><g class="chart-dots"><circle cx="8" cy="104" r="3"/><circle cx="42" cy="91" r="3"/><circle cx="76" cy="86" r="3"/><circle cx="110" cy="68" r="3"/><circle cx="144" cy="80" r="3"/><circle cx="178" cy="55" r="3"/><circle cx="212" cy="48" r="3"/><circle cx="246" cy="63" r="3"/><circle cx="280" cy="36" r="3"/><circle cx="314" cy="50" r="3"/><circle cx="350" cy="14" r="4"/></g></svg><div class="chart-x-labels"><span>1 Apr</span><span>8 Apr</span><span>15 Apr</span><span>22 Apr</span><span>30 Apr</span></div></div>
+                </article>
+
+                <article class="dashboard-card panel-card" data-dashboard-search="membership growth members">
+                    <div class="panel-heading"><h2><span class="panel-icon green">♟</span>Membership Growth</h2><button class="range-button" type="button">Last 12 Months⌄</button></div>
+                    <div class="chart-summary"><strong>24,850</strong><span class="positive">↗ +22.5%</span></div>
+                    <div class="bar-chart" role="img" aria-label="Membership growth by month, increasing over the year"><div class="bar-y-labels"><span>20K</span><span>15K</span><span>10K</span><span>0K</span></div><div class="bars"> <i style="height:48%"></i><i style="height:53%"></i><i style="height:57%"></i><i style="height:61%"></i><i style="height:66%"></i><i style="height:68%"></i><i style="height:74%"></i><i style="height:78%"></i><i style="height:81%"></i><i style="height:86%"></i><i style="height:91%"></i><i style="height:100%"></i></div><div class="bar-months"><span>May</span><span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dec</span><span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span></div></div>
+                </article>
+
+                <article class="dashboard-card panel-card venue-panel" data-dashboard-search="venue performance riverside city westside">
+                    <div class="panel-heading"><h2><span class="panel-icon blue">▦</span>Venue Performance</h2><a asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="venues">View All →</a></div>
+                    <div class="venue-row"><span class="venue-thumb riverside">🏢</span><div class="venue-details"><strong>Riverside Club</strong><div class="venue-progress"><i style="width:92.4%"></i></div></div><b>92.4%</b></div>
+                    <div class="venue-row"><span class="venue-thumb city">🎮</span><div class="venue-details"><strong>City Gaming Hub</strong><div class="venue-progress"><i style="width:78.5%"></i></div></div><b>78.5%</b></div>
+                    <div class="venue-row"><span class="venue-thumb westside">🏛️</span><div class="venue-details"><strong>Westside Venue</strong><div class="venue-progress"><i style="width:66.8%"></i></div></div><b>66.8%</b></div>
+                </article>
+            </section>
+
+            <section class="operations-grid" aria-label="Club operations">
+                <article class="dashboard-card panel-card station-panel" data-dashboard-search="gaming station status available in use maintenance">
+                    <div class="panel-heading"><h2><span class="panel-icon navy">🎮</span>Gaming Station Status</h2><a asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="gaming-stations">View All →</a></div>
+                    <div class="station-stats"><div><span class="donut green-donut"><b>218</b></span><strong>Available</strong></div><div><span class="donut blue-donut"><b>412</b></span><strong>In Use</strong></div><div><span class="donut amber-donut"><b>50</b></span><strong>Maintenance</strong></div></div>
+                </article>
+                <article class="dashboard-card panel-card transactions-panel" data-dashboard-search="recent transactions members payments finance">
+                    <div class="panel-heading"><h2><span class="panel-icon blue">▤</span>Recent Transactions</h2><a asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="payments-finance">View All →</a></div>
+                    <div class="table-responsive"><table class="transactions-table"><thead><tr><th>Date</th><th>Member</th><th>Type</th><th>Amount</th><th>Status</th></tr></thead><tbody>
+                        <tr><td>30 Apr 08:42 PM</td><td>John Smith</td><td>Membership</td><td>₹199.00</td><td><span class="status-pill">Success</span></td></tr>
+                        <tr><td>30 Apr 08:40 PM</td><td>Emma Davis</td><td>Gaming Session</td><td>₹49.00</td><td><span class="status-pill">Success</span></td></tr>
+                        <tr><td>30 Apr 08:37 PM</td><td>Michael Brown</td><td>Tickets</td><td>₹120.00</td><td><span class="status-pill">Success</span></td></tr>
+                        <tr><td>30 Apr 08:35 PM</td><td>Olivia Wilson</td><td>Top-up</td><td>₹250.00</td><td><span class="status-pill">Success</span></td></tr>
+                        <tr><td>30 Apr 08:32 PM</td><td>Daniel Taylor</td><td>Event</td><td>₹99.00</td><td><span class="status-pill">Success</span></td></tr>
+                    </tbody></table></div>
+                </article>
+                <article class="dashboard-card panel-card events-panel" data-dashboard-search="upcoming events gaming tournament member appreciation esports">
+                    <div class="panel-heading"><h2><span class="panel-icon blue">▣</span>Upcoming Events</h2><a asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="tickets-events">View Calendar →</a></div>
+                    <div class="event-row"><span class="event-thumb tournament">🎮</span><div><strong>Gaming Tournament 2025</strong><small>Sat, 3 May 2025 · 10:00 AM</small></div><a asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="tickets-events">Open</a></div>
+                    <div class="event-row"><span class="event-thumb meetup">🤝</span><div><strong>Member Appreciation Night</strong><small>Thu, 8 May 2025 · 7:00 PM</small></div><a asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="tickets-events">Open</a></div>
+                    <div class="event-row"><span class="event-thumb esports">🏆</span><div><strong>eSports Championship</strong><small>Sat, 17 May 2025 · 5:00 PM</small></div><a asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="tickets-events">Open</a></div>
+                </article>
+            </section>
+
+            <section class="bottom-grid" aria-label="Quick actions and system status">
+                <article class="club-promo" data-dashboard-search="club experience play dine connect enjoy">
+                    <div class="promo-content"><span>CLUBNEX · PLAY · DINE · CONNECT</span><h2>Experience More<br />at CLUBNEX</h2><p>Play · Dine · Connect · Enjoy</p><a asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="venues">Explore Our Venues →</a></div>
+                </article>
+                <article class="dashboard-card panel-card quick-actions" data-dashboard-search="quick actions add member station event reports">
+                    <div class="panel-heading"><h2><span class="panel-icon blue">⚡</span>Quick Actions</h2></div>
+                    <div class="quick-action-list"><a asp-controller="Contacts" asp-action="Create"><span>♟</span>Add Member</a><a asp-controller="Modules" asp-action="Create" asp-route-moduleSlug="bookings"><span>🎮</span>Book Station</a><a asp-controller="Modules" asp-action="Create" asp-route-moduleSlug="tickets-events"><span>▣</span>Create Event</a><a asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="reports-analytics"><span>▥</span>View Reports</a></div>
+                </article>
+                <article class="dashboard-card panel-card health-panel" data-dashboard-search="system health database api backup">
+                    <div class="panel-heading"><h2><span class="panel-icon blue">▣</span>System Health</h2></div>
+                    <div class="health-banner"><span>●</span> All Systems Operational</div>
+                    <p><span>▣</span> Database: Connected</p><p><span>▣</span> API Services: Healthy</p><p><span>▣</span> Last Backup: 30 Apr 2025, 06:00 PM</p>
+                </article>
+            </section>
+        </div>
+
+        <aside class="assistant-panel" aria-label="Nexa AI Assistant">
+            <div class="assistant-header"><span>✦ NEXA AI Assistant</span><small><i></i> Online</small></div>
+            <div class="assistant-body"><div class="robot-illustration" aria-hidden="true"><span class="robot-sparkle sparkle-one">✦</span><span class="robot-sparkle sparkle-two">✦</span><div class="robot-head"><span class="robot-eye"></span><span class="robot-eye"></span><span class="robot-smile"></span></div><div class="robot-body"><span>✦</span></div><div class="robot-arm"></div></div><h2>Good evening!</h2><p>How can I help you today?</p>
+                <button class="assistant-prompt" type="button" data-prompt="Summarize today's revenue"><span>▥</span>Summarize today's revenue</button>
+                <button class="assistant-prompt" type="button" data-prompt="Find expiring memberships"><span>♟</span>Find expiring memberships</button>
+                <button class="assistant-prompt" type="button" data-prompt="Check station availability"><span>▣</span>Check station availability</button>
+                <div class="assistant-response" id="assistant-response" aria-live="polite"></div>
+                <form class="assistant-input" id="assistant-form"><input id="assistant-message" type="text" placeholder="Ask anything about your business..." aria-label="Ask Nexa a question"/><button type="submit" aria-label="Send message">➤</button></form>
+            </div>
+        </aside>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const searchInput = document.getElementById('dashboard-search');
+        searchInput.addEventListener('input', () => {
+            const query = searchInput.value.trim().toLowerCase();
+            document.querySelectorAll('[data-dashboard-search]').forEach((item) => {
+                item.hidden = query.length > 0 && !item.dataset.dashboardSearch.toLowerCase().includes(query);
+            });
+        });
+
+        const response = document.getElementById('assistant-response');
+        const messageInput = document.getElementById('assistant-message');
+        document.querySelectorAll('.assistant-prompt').forEach((button) => {
+            button.addEventListener('click', () => {
+                messageInput.value = button.dataset.prompt;
+                messageInput.focus();
+            });
+        });
+        document.getElementById('assistant-form').addEventListener('submit', (event) => {
+            event.preventDefault();
+            if (!messageInput.value.trim()) return;
+            response.textContent = 'This assistant is a UI demo. Connect an AI service to enable live answers.';
+            response.hidden = false;
+        });
+    </script>
+}

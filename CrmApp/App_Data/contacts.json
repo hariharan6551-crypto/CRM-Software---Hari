@@ -1,0 +1,29 @@
+[
+  {
+    "Id": "1cb15dbf-a6b7-4267-83a9-08be55ff9c2a",
+    "Name": "Alex Morgan",
+    "Email": "alex.morgan@example.com",
+    "Company": "Northstar Labs",
+    "Phone": "555-0101",
+    "Notes": null,
+    "CreatedAt": "2026-12-07T16:30:56.9483283+00:00"
+  },
+  {
+    "Id": "ec716621-d202-4d5e-816d-48e2e316e311",
+    "Name": "Jamie Chen",
+    "Email": "jamie.chen@example.com",
+    "Company": "Brightpath Studio",
+    "Phone": "555-0102",
+    "Notes": null,
+    "CreatedAt": "2026-12-07T16:30:56.9485138+00:00"
+  },
+  {
+    "Id": "dd513ba0-351a-4427-9d96-324d9f8a348b",
+    "Name": "Taylor Rivera",
+    "Email": "taylor.rivera@example.com",
+    "Company": "Greenfield Works",
+    "Phone": "555-0103",
+    "Notes": null,
+    "CreatedAt": "2026-12-07T16:30:56.9485143+00:00"
+  }
+]

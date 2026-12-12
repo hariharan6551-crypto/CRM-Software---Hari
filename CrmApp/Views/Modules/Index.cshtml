@@ -1,0 +1,91 @@
+@model IReadOnlyList<ModuleRecord>
+@{
+	var module = (ClubModuleDefinition)ViewBag.Module;
+	ViewData["Title"] = module.Title;
+}
+
+<div class="module-page">
+	<div class="module-heading">
+		<div>
+			<a asp-controller="Home" asp-action="Index" class="module-back">← Overview</a>
+			<p class="module-kicker">CLUBNEX MANAGEMENT</p>
+			<h1>@module.Title</h1>
+			<p class="text-secondary mb-0">@module.Description</p>
+		</div>
+		<a class="btn btn-primary" asp-controller="Modules" asp-action="Create" asp-route-moduleSlug="@module.Slug">+ Add @module.Title record</a>
+	</div>
+
+	@if (TempData["Success"] is string message)
+	{
+		<div class="alert alert-success alert-dismissible fade show" role="alert">
+			@message
+			<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+		</div>
+	}
+
+	<div class="row g-3 mb-3">
+		<div class="col-sm-4"><div class="module-stat"><span>Total records</span><strong>@ViewBag.TotalRecords</strong></div></div>
+		<div class="col-sm-4"><div class="module-stat"><span>Visible records</span><strong>@Model.Count</strong></div></div>
+		<div class="col-sm-4"><div class="module-stat"><span>Statuses</span><strong>@module.Statuses.Count</strong></div></div>
+	</div>
+
+	<section class="card border-0 shadow-sm">
+		<div class="card-body p-0">
+			<form asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="@module.Slug" method="get" class="module-filters">
+				<input class="form-control" type="search" name="search" value="@ViewBag.Search" placeholder="Search @module.Title.ToLowerInvariant()" aria-label="Search @module.Title" />
+				<select class="form-select" name="status" aria-label="Filter by status">
+					<option value="">All statuses</option>
+					@foreach (var status in module.Statuses)
+					{
+						if (string.Equals((string?)ViewBag.StatusFilter, status, StringComparison.OrdinalIgnoreCase))
+						{
+							<option value="@status" selected>@status</option>
+						}
+						else
+						{
+							<option value="@status">@status</option>
+						}
+					}
+				</select>
+				<button class="btn btn-outline-primary" type="submit">Filter</button>
+				<a class="btn btn-link" asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="@module.Slug">Reset</a>
+			</form>
+
+			@if (Model.Count == 0)
+			{
+				<div class="empty-state">
+					<h2 class="h5">No @module.Title.ToLowerInvariant() records found</h2>
+					<p class="text-secondary">Create a record or adjust your filters.</p>
+					<a class="btn btn-primary" asp-controller="Modules" asp-action="Create" asp-route-moduleSlug="@module.Slug">Add record</a>
+				</div>
+			}
+			else
+			{
+				<div class="table-responsive">
+					<table class="table table-hover align-middle mb-0 module-table">
+						<thead><tr><th class="ps-3">Name</th><th>Description</th><th>Status</th><th>Venue / location</th><th>Date</th><th>Amount</th><th class="text-end pe-3">Actions</th></tr></thead>
+						<tbody>
+						@foreach (var record in Model)
+						{
+							<tr>
+								<td class="ps-3 fw-semibold">@record.Name</td>
+								<td class="module-description">@(string.IsNullOrWhiteSpace(record.Description) ? "—" : record.Description)</td>
+								<td><span class="module-status">@record.Status</span></td>
+								<td>@(string.IsNullOrWhiteSpace(record.Venue) ? "—" : record.Venue)</td>
+								<td>@(record.ScheduledAt?.ToLocalTime().ToString("MMM d, yyyy h:mm tt") ?? "—")</td>
+								<td>@(record.Amount.HasValue ? record.Amount.Value.ToString("C") : "—")</td>
+								<td class="text-end pe-3 text-nowrap">
+									<a class="btn btn-sm btn-outline-primary" asp-controller="Modules" asp-action="Edit" asp-route-moduleSlug="@module.Slug" asp-route-id="@record.Id">Edit</a>
+									<form asp-controller="Modules" asp-action="Delete" asp-route-moduleSlug="@module.Slug" asp-route-id="@record.Id" method="post" class="d-inline" onsubmit="return confirm('Delete this record?');">
+										<button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+									</form>
+								</td>
+							</tr>
+						}
+						</tbody>
+					</table>
+				</div>
+			}
+		</div>
+	</section>
+</div>

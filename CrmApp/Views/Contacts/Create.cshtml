@@ -1,0 +1,25 @@
+@model Contact
+@{
+	ViewData["Title"] = "Add contact";
+}
+
+<div class="mb-4">
+	<a asp-action="Index" class="text-decoration-none">&larr; Back to contacts</a>
+	<h1 class="h2 mt-3">Add contact</h1>
+	<p class="text-secondary">Create a customer record for your CRM.</p>
+</div>
+
+<div class="card border-0 shadow-sm form-card">
+	<div class="card-body p-4">
+		<form asp-action="Create" method="post">
+			<partial name="_ContactForm" model="Model" />
+			<div class="d-flex gap-2 mt-4">
+				<button class="btn btn-primary" type="submit">Save contact</button>
+				<a class="btn btn-outline-secondary" asp-action="Index">Cancel</a>
+			</div>
+		</form>
+	</div>
+</div>
+@section Scripts {
+	<partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,214 @@
+{
+  "organization": [
+    {
+      "Id": "08919188-7149-40c1-845b-863a2b13b0a0",
+      "Name": "ClubNex Downtown",
+      "Description": "Primary club organization",
+      "Status": "Active",
+      "Venue": "Downtown",
+      "ScheduledAt": null,
+      "Amount": null,
+      "CreatedAt": "2026-12-08T14:27:56.8432806+00:00"
+    }
+  ],
+  "venues": [
+    {
+      "Id": "98486fd3-95e6-430c-a4e0-4b9c7ef967a0",
+      "Name": "Riverside Club",
+      "Description": "Main community club venue",
+      "Status": "Active",
+      "Venue": "Riverside",
+      "ScheduledAt": null,
+      "Amount": null,
+      "CreatedAt": "2026-12-08T14:27:56.8434721+00:00"
+    },
+    {
+      "Id": "237af20c-ad57-426c-811b-a58f7fe525e1",
+      "Name": "City Gaming Hub",
+      "Description": "Gaming and events venue",
+      "Status": "Active",
+      "Venue": "Central City",
+      "ScheduledAt": null,
+      "Amount": null,
+      "CreatedAt": "2026-12-08T14:27:56.8434724+00:00"
+    }
+  ],
+  "memberships": [
+    {
+      "Id": "24e26a3e-9d3c-491d-823e-e52bcfdf462b",
+      "Name": "Gold Membership",
+      "Description": "Annual premium membership plan",
+      "Status": "Active",
+      "Venue": null,
+      "ScheduledAt": null,
+      "Amount": 9999,
+      "CreatedAt": "2026-12-08T14:27:56.8435059+00:00"
+    }
+  ],
+  "gaming-stations": [
+    {
+      "Id": "0beebb90-92e5-47a4-a53b-41e64e06843f",
+      "Name": "Station G-12",
+      "Description": "Gaming station 12",
+      "Status": "Active",
+      "Venue": "City Gaming Hub",
+      "ScheduledAt": null,
+      "Amount": null,
+      "CreatedAt": "2026-12-08T14:27:56.843572+00:00"
+    },
+    {
+      "Id": "75e96a0f-4960-4aaf-8807-8266e8551150",
+      "Name": "Station G-13",
+      "Description": "Awaiting hardware maintenance",
+      "Status": "Maintenance",
+      "Venue": "City Gaming Hub",
+      "ScheduledAt": null,
+      "Amount": null,
+      "CreatedAt": "2026-12-08T14:27:56.8435722+00:00"
+    }
+  ],
+  "bookings": [
+    {
+      "Id": "1d2f7518-1b9c-4786-bbfc-a7effff87faa",
+      "Name": "Evening station reservation",
+      "Description": "Member reservation for a gaming station",
+      "Status": "Scheduled",
+      "Venue": "City Gaming Hub",
+      "ScheduledAt": "2026-12-09T14:27:56.8435725+00:00",
+      "Amount": null,
+      "CreatedAt": "2026-12-08T14:27:56.8435724+00:00"
+    }
+  ],
+  "gaming-sessions": [
+    {
+      "Id": "067dd7fd-2f66-4008-a2be-792461074ef6",
+      "Name": "Gaming Session 1286",
+      "Description": "Member gaming session",
+      "Status": "Completed",
+      "Venue": "City Gaming Hub",
+      "ScheduledAt": "2026-12-08T14:27:56.8436332+00:00",
+      "Amount": 49,
+      "CreatedAt": "2026-12-08T14:27:56.8436331+00:00"
+    }
+  ],
+  "tickets-events": [
+    {
+      "Id": "24335237-0d31-43ae-9173-59e11b122d2b",
+      "Name": "Gaming Tournament 2025",
+      "Description": "Open club gaming tournament",
+      "Status": "Scheduled",
+      "Venue": "Riverside Club",
+      "ScheduledAt": "2026-12-11T14:27:56.8436352+00:00",
+      "Amount": 99,
+      "CreatedAt": "2026-12-08T14:27:56.8436351+00:00"
+    }
+  ],
+  "rewards": [
+    {
+      "Id": "27a7c5a8-97b4-42f3-b31e-7eddf875811d",
+      "Name": "500 Point Voucher",
+      "Description": "Member loyalty points reward",
+      "Status": "Active",
+      "Venue": null,
+      "ScheduledAt": null,
+      "Amount": 500,
+      "CreatedAt": "2026-12-08T14:27:56.8436355+00:00"
+    }
+  ],
+  "promotions": [
+    {
+      "Id": "b55aabf1-cbf4-4bef-8fa4-aede782bafb2",
+      "Name": "Summer Welcome Offer",
+      "Description": "Welcome offer for new members",
+      "Status": "Active",
+      "Venue": null,
+      "ScheduledAt": null,
+      "Amount": null,
+      "CreatedAt": "2026-12-08T14:27:56.8436357+00:00"
+    }
+  ],
+  "campaigns": [
+    {
+      "Id": "c73a6307-7852-47a4-8d2f-084b0cb67184",
+      "Name": "April Member Newsletter",
+      "Description": "Monthly club news and updates",
+      "Status": "Draft",
+      "Venue": null,
+      "ScheduledAt": "2026-12-10T14:27:56.8436359+00:00",
+      "Amount": null,
+      "CreatedAt": "2026-12-08T14:27:56.8436359+00:00"
+    }
+  ],
+  "payments-finance": [
+    {
+      "Id": "93f0c5f4-8179-4587-96c1-c8c3cd8dc51d",
+      "Name": "Membership Renewal",
+      "Description": "Member subscription renewal",
+      "Status": "Paid",
+      "Venue": null,
+      "ScheduledAt": null,
+      "Amount": 199,
+      "CreatedAt": "2026-12-08T14:27:56.8436361+00:00"
+    }
+  ],
+  "customer-support": [
+    {
+      "Id": "e5b405b8-898c-4c7a-8b35-4ae6a68bace5",
+      "Name": "Access card request",
+      "Description": "Member requested a replacement access card",
+      "Status": "Pending",
+      "Venue": null,
+      "ScheduledAt": null,
+      "Amount": null,
+      "CreatedAt": "2026-12-08T14:27:56.8436363+00:00"
+    }
+  ],
+  "employees": [
+    {
+      "Id": "0d2d4b54-9423-428f-8311-d3fc22e27fa6",
+      "Name": "Sarah Mitchell",
+      "Description": "Club administrator",
+      "Status": "Active",
+      "Venue": "Riverside Club",
+      "ScheduledAt": null,
+      "Amount": null,
+      "CreatedAt": "2026-12-08T14:27:56.8436365+00:00"
+    }
+  ],
+  "reports-analytics": [
+    {
+      "Id": "13025dbf-966a-40ca-bbd5-ded014b8307c",
+      "Name": "Monthly Revenue Report",
+      "Description": "Monthly club revenue summary",
+      "Status": "Completed",
+      "Venue": null,
+      "ScheduledAt": null,
+      "Amount": null,
+      "CreatedAt": "2026-12-08T14:27:56.8436369+00:00"
+    }
+  ],
+  "website-cms": [
+    {
+      "Id": "3d88254e-7928-47e4-882a-23de840a2aec",
+      "Name": "Homepage Hero Banner",
+      "Description": "Club homepage promotional banner",
+      "Status": "Published",
+      "Venue": null,
+      "ScheduledAt": null,
+      "Amount": null,
+      "CreatedAt": "2026-12-08T14:27:56.8436371+00:00"
+    }
+  ],
+  "settings": [
+    {
+      "Id": "7be3d03b-68bf-4b44-a2ca-a9235fb41432",
+      "Name": "Club Operating Hours",
+      "Description": "Default operating hours configuration",
+      "Status": "Active",
+      "Venue": null,
+      "ScheduledAt": null,
+      "Amount": null,
+      "CreatedAt": "2026-12-08T14:27:56.8436372+00:00"
+    }
+  ]
+}

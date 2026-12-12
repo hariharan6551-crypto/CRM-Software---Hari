@@ -1,0 +1,56 @@
+﻿@{
+    var activeSection = (ViewBag.ActiveSection as string) ?? "Overview";
+    var activeModuleSlug = ViewBag.ActiveModuleSlug as string;
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#073879" />
+    <title>@ViewData["Title"] - ClubNex</title>
+    <script type="importmap"></script>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/CrmApp.styles.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <a class="brand-link" asp-controller="Home" asp-action="Index" aria-label="ClubNex overview">
+                <svg class="brand-symbol" viewBox="0 0 42 38" aria-hidden="true"><circle cx="21" cy="8" r="6"/><circle cx="9" cy="14" r="5"/><circle cx="33" cy="14" r="5"/><path d="M8 34c0-8 5-13 13-13s13 5 13 13v2H8z"/><path d="M0 34c0-7 3-11 9-12 2 0 4 1 5 2-3 3-5 7-5 12H0zm42 0c0-7-3-11-9-12-2 0-4 1-5 2 3 3 5 7 5 12h9z"/></svg>
+                <span><strong>CLUBNEX</strong><small>Play · Connect · Belong</small></span>
+            </a>
+            <nav class="sidebar-nav" aria-label="Main navigation">
+                <a class="sidebar-link @(activeSection == "Overview" && currentController == "Home" ? "active" : "")" asp-controller="Home" asp-action="Index"><span>⌂</span>Overview</a>
+                <a class="sidebar-link @(activeModuleSlug == "organization" ? "active" : "")" asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="organization"><span>♧</span>Organization</a>
+                <a class="sidebar-link @(activeModuleSlug == "venues" ? "active" : "")" asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="venues"><span>▣</span>Venues</a>
+                <a class="sidebar-link @((currentController == "Contacts" || activeSection == "Members") ? "active" : "")" asp-controller="Contacts" asp-action="Index"><span>♟</span>Members</a>
+                <a class="sidebar-link @(activeModuleSlug == "memberships" ? "active" : "")" asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="memberships"><span>▤</span>Memberships</a>
+                <a class="sidebar-link @(activeModuleSlug == "gaming-stations" ? "active" : "")" asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="gaming-stations"><span>🎮</span>Gaming Stations</a>
+                <a class="sidebar-link @(activeModuleSlug == "bookings" ? "active" : "")" asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="bookings"><span>▣</span>Bookings</a>
+                <a class="sidebar-link @(activeModuleSlug == "gaming-sessions" ? "active" : "")" asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="gaming-sessions"><span>◷</span>Gaming Sessions</a>
+                <a class="sidebar-link @(activeModuleSlug == "tickets-events" ? "active" : "")" asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="tickets-events"><span>▧</span>Tickets &amp; Events</a>
+                <a class="sidebar-link @(activeModuleSlug == "rewards" ? "active" : "")" asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="rewards"><span>✦</span>Rewards</a>
+                <a class="sidebar-link @(activeModuleSlug == "promotions" ? "active" : "")" asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="promotions"><span>♢</span>Promotions</a>
+                <a class="sidebar-link @(activeModuleSlug == "campaigns" ? "active" : "")" asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="campaigns"><span>➤</span>Campaigns</a>
+                <a class="sidebar-link @(activeModuleSlug == "payments-finance" ? "active" : "")" asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="payments-finance"><span>＄</span>Payments &amp; Finance</a>
+                <a class="sidebar-link @(activeModuleSlug == "customer-support" ? "active" : "")" asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="customer-support"><span>☏</span>Customer Support</a>
+                <a class="sidebar-link @(activeModuleSlug == "employees" ? "active" : "")" asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="employees"><span>♙</span>Employees</a>
+                <a class="sidebar-link @(activeModuleSlug == "reports-analytics" ? "active" : "")" asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="reports-analytics"><span>▥</span>Reports &amp; Analytics</a>
+                <a class="sidebar-link @(activeModuleSlug == "website-cms" ? "active" : "")" asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="website-cms"><span>▣</span>Website CMS</a>
+                <a class="sidebar-link @(activeModuleSlug == "settings" ? "active" : "")" asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="settings"><span>⚙</span>Settings</a>
+            </nav>
+            <div class="sidebar-promo"><span>🏆</span><strong>Building a stronger<br />community together</strong><a asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="organization">View More →</a></div>
+        </aside>
+        <main role="main" class="app-content">
+            @RenderBody()
+        </main>
+    </div>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
