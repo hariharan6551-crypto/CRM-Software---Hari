@@ -75,6 +75,11 @@ public sealed class ContactsController(ContactStore contactStore, AccessControlS
             ModelState.AddModelError(nameof(contact.Email), "A member with this email address already exists.");
             return View(contact);
         }
+        catch (PostgresException exception) when (IsGamingTierCheckViolation(exception))
+        {
+            ModelState.AddModelError(nameof(contact.GamingTier), "Select a supported tier: Bronze, Silver, Gold, Platinum, or VIP.");
+            return View(contact);
+        }
 
         TempData["Success"] = "Member saved from the submitted details. No membership or payment was created without an actual package and verified transaction.";
         return RedirectToAction(nameof(Index));
@@ -115,6 +120,11 @@ public sealed class ContactsController(ContactStore contactStore, AccessControlS
         catch (PostgresException exception) when (IsEmailUniqueViolation(exception))
         {
             ModelState.AddModelError(nameof(contact.Email), "A member with this email address already exists.");
+            return View(contact);
+        }
+        catch (PostgresException exception) when (IsGamingTierCheckViolation(exception))
+        {
+            ModelState.AddModelError(nameof(contact.GamingTier), "Select a supported tier: Bronze, Silver, Gold, Platinum, or VIP.");
             return View(contact);
         }
 
@@ -200,4 +210,8 @@ public sealed class ContactsController(ContactStore contactStore, AccessControlS
     private static bool IsEmailUniqueViolation(PostgresException exception) =>
         exception.SqlState == PostgresErrorCodes.UniqueViolation &&
         exception.ConstraintName is "members_email_key" or "ux_members_email_lower";
+
+    private static bool IsGamingTierCheckViolation(PostgresException exception) =>
+        exception.SqlState == PostgresErrorCodes.CheckViolation &&
+        exception.ConstraintName == "ck_members_gaming_tier";
 }

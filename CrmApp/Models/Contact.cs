@@ -57,7 +57,9 @@ public sealed class Contact
     [Display(Name = "Card created date (optional)")]
     public DateOnly? CardCreatedDate { get; set; }
 
-    [StringLength(40)]
+    public static IReadOnlyList<string> AllowedGamingTiers { get; } = ["Bronze", "Silver", "Gold", "Platinum", "VIP"];
+
+    [RegularExpression("^(Bronze|Silver|Gold|Platinum|VIP)?$", ErrorMessage = "Select a supported tier: Bronze, Silver, Gold, Platinum, or VIP.")]
     [Display(Name = "Verified gaming tier (optional)")]
     public string? GamingTier { get; set; }
 
