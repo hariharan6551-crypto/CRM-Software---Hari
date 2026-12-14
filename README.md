@@ -23,7 +23,7 @@ ASP.NET Core MVC application targeting .NET 10, with PostgreSQL persistence and 
 
 ## Production configuration
 
-Configure these environment variables in the hosting platform; never commit their values:
+Configure either a PostgreSQL connection URI (`DATABASE_URL` or `POSTGRES_URL`) or the individual settings below in the hosting platform; never commit their values. A URI must include the externally reachable host, database, `crm_app` username, password, and a TLS query parameter such as `?sslmode=require`.
 
 - `Database__Host`: externally reachable PostgreSQL host (not `localhost`)
 - `Database__Port`

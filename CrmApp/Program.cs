@@ -14,47 +14,9 @@ if (platformPortConfigured)
     builder.WebHost.UseUrls($"http://0.0.0.0:{platformPort}");
 }
 
-var databaseHost = builder.Configuration["Database:Host"];
-var databaseName = builder.Configuration["Database:Name"];
-var databaseUser = builder.Configuration["Database:User"];
-var databasePassword = builder.Configuration["Database:Password"];
-if (string.IsNullOrWhiteSpace(databasePassword))
-{
-    throw new InvalidOperationException("Configure Database:Password with a secret provider or the Database__Password environment variable.");
-}
-
-if (builder.Environment.IsProduction())
-{
-    if (string.IsNullOrWhiteSpace(databaseHost) || databaseHost.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
-        databaseHost is "127.0.0.1" or "::1")
-    {
-        throw new InvalidOperationException("Production requires a network-accessible PostgreSQL host; localhost is not supported.");
-    }
-
-    if (!string.Equals(databaseUser, "crm_app", StringComparison.Ordinal))
-    {
-        throw new InvalidOperationException("Production database access must use the least-privilege crm_app role.");
-    }
-}
-
-if (!Enum.TryParse<Npgsql.SslMode>(builder.Configuration["Database:SslMode"], true, out var sslMode) ||
-    (builder.Environment.IsProduction() && sslMode is not (Npgsql.SslMode.Require or Npgsql.SslMode.VerifyCA or Npgsql.SslMode.VerifyFull)))
-{
-    throw new InvalidOperationException("Configure Database:SslMode. Production PostgreSQL connections require TLS (Require, VerifyCA, or VerifyFull).");
-}
-
-var connectionString = new NpgsqlConnectionStringBuilder
-{
-    Host = databaseHost ?? "127.0.0.1",
-    Port = builder.Configuration.GetValue("Database:Port", 5432),
-    Database = string.IsNullOrWhiteSpace(databaseName) ? "clubconnect_crm" : databaseName,
-    Username = string.IsNullOrWhiteSpace(databaseUser) ? "crm_app" : databaseUser,
-    Password = databasePassword,
-    SslMode = sslMode,
-    Pooling = true,
-    Timeout = 10,
-    CommandTimeout = 30
-}.ConnectionString;
+var connectionString = PostgresConnectionStringFactory.Create(
+    builder.Configuration, builder.Environment.IsProduction());
+var databaseConnection = new NpgsqlConnectionStringBuilder(connectionString);
 var dataSource = NpgsqlDataSource.Create(connectionString);
 
 builder.Services.AddControllersWithViews(options => options.Filters.AddService<PermissionAuthorizationFilter>());
@@ -109,8 +71,7 @@ await using (var startupConnection = await dataSource.OpenConnectionAsync())
     await startupCommand.ExecuteScalarAsync();
 }
 app.Logger.LogInformation("PostgreSQL connection verified at startup for {DatabaseName} on {DatabaseHost}.",
-    string.IsNullOrWhiteSpace(databaseName) ? "clubconnect_crm" : databaseName,
-    string.IsNullOrWhiteSpace(databaseHost) ? "127.0.0.1" : databaseHost);
+    databaseConnection.Database, databaseConnection.Host);
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
