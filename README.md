@@ -34,7 +34,7 @@ Configure these environment variables in the hosting platform; never commit thei
 - `Security__InitialAdminSetupKey`: temporary first-admin setup key when needed
 - `PORT`: supplied by the container platform
 
-The container definition is `Dockerfile.vercel`; `vercel.json` routes public traffic to that container. Vercel requires its Container Services feature and a PostgreSQL service reachable from Vercel. Local PostgreSQL on a developer PC is not a production database. The image and remote deployment must be tested with authenticated Vercel access before release; Vercel performs container builds remotely.
+The container definition is `Dockerfile.vercel`; `vercel.json` sets the container service entrypoint and routes public traffic to it. Keep the Vercel project Root Directory at the repository root and deploy a Git commit containing both files. The reported Vercel build used commit `4dce7bd`, which predates these files; the container configuration was added in commit `5e03d90`, so the build was running stale GitHub source rather than the current local configuration. Vercel must build from the updated branch before the entrypoint error can clear. Vercel also needs its Container runtime enabled and a PostgreSQL service reachable from the deployment. Local PostgreSQL on a developer PC is not a production database. Test the remote deployment with authenticated Vercel access and production secrets before release; Vercel performs container builds remotely.
 
 ## Current application scope
 
