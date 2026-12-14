@@ -1,4 +1,4 @@
-CREATE SCHEMA IF NOT EXISTS clubnex;
+	CREATE SCHEMA IF NOT EXISTS clubnex;
 
 CREATE UNLOGGED TABLE IF NOT EXISTS clubnex.gamer_import_staging (
 	gamer_id bigint,
