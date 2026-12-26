@@ -350,7 +350,7 @@ BEGIN
  IF v_bookings_today>=v_max_bookings THEN RAISE EXCEPTION 'Membership package daily booking limit reached'; END IF;
  INSERT INTO clubcrm.bookings(id,member_id,machine_id,starts_at,ends_at,status,idempotency_key,created_by_user_id,updated_by_user_id)
  VALUES(p_booking_id,p_member_id,p_machine_id,p_start,p_end,'Pending',p_key,p_actor,p_actor);
-END $$;
+END $booking$;
 
 CREATE OR REPLACE PROCEDURE clubcrm.sp_confirm_booking(IN p_booking_id uuid, IN p_actor uuid)
 LANGUAGE plpgsql AS $$
