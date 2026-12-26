@@ -704,10 +704,11 @@ CREATE OR REPLACE FUNCTION clubcrm.audit_business_rule_change() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE rid uuid;
 BEGIN
- rid:=CASE WHEN TG_OP='DELETE' THEN OLD.id ELSE NEW.id END;
+ rid:=NULLIF(COALESCE(to_jsonb(NEW)->>'id',to_jsonb(OLD)->>'id'),'')::uuid;
  INSERT INTO clubcrm.audit_logs(table_name,record_id,operation,data)
  VALUES(TG_TABLE_NAME,rid,TG_OP,jsonb_build_object('before',CASE WHEN TG_OP='INSERT' THEN NULL ELSE to_jsonb(OLD) END,'after',CASE WHEN TG_OP='DELETE' THEN NULL ELSE to_jsonb(NEW) END));
- RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
 END $$;
 
 DROP TRIGGER IF EXISTS membership_benefit_rules_audit ON clubcrm.membership_benefit_rules;
