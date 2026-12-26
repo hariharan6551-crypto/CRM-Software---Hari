@@ -191,7 +191,7 @@ RETURNS jsonb LANGUAGE sql STABLE AS $$
 $$;
 CREATE OR REPLACE FUNCTION clubcrm.fn_machine_utilization(p_machine_id uuid,p_from timestamptz,p_to timestamptz)
 RETURNS numeric LANGUAGE sql STABLE AS $$
- SELECT CASE WHEN p_to<=p_from THEN 0 ELSE round(100.0*coalesce(sum(extract(epoch FROM (least(coalesce(ended_at,p_to),p_to)-greatest(started_at,p_from))) FILTER(WHERE started_at<p_to AND coalesce(ended_at,p_to)>p_from),0)/extract(epoch FROM (p_to-p_from)),2) END FROM clubcrm.gaming_activities WHERE machine_id=p_machine_id
+ SELECT CASE WHEN p_to<=p_from THEN 0 ELSE round(100.0*coalesce(sum(greatest(0,extract(epoch FROM (least(coalesce(ended_at,p_to),p_to)-greatest(started_at,p_from))))),0)/extract(epoch FROM (p_to-p_from)),2) END FROM clubcrm.gaming_activities WHERE machine_id=p_machine_id AND started_at<p_to AND coalesce(ended_at,p_to)>p_from
 $$;
 CREATE OR REPLACE FUNCTION clubcrm.fn_campaign_recipient_count(p_campaign_id uuid)
 RETURNS bigint LANGUAGE sql STABLE AS $$
