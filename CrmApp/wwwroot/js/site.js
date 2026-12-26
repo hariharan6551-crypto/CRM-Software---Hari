@@ -5,6 +5,7 @@ const assistantStatus = document.querySelector("#assistantStatus");
 if (assistantForm && assistantHistory && assistantStatus) {
     const questionInput = assistantForm.querySelector("input[name='Question']");
     const sendButton = assistantForm.querySelector("button[type='submit']");
+    const conversationInput = assistantForm.querySelector("input[name='ConversationId']");
 
     const addMessage = (className, text) => {
         const message = document.createElement("div");
@@ -36,7 +37,8 @@ if (assistantForm && assistantHistory && assistantStatus) {
             }
 
             addMessage("assistant-response", result.reply);
-            assistantStatus.textContent = "Live CRM data · AI provider not configured";
+            if (conversationInput && result.conversationId) conversationInput.value = result.conversationId;
+            assistantStatus.textContent = result.aiEnabled ? "NEXO AI · Neon AI Gateway · conversation saved" : "Secure PostgreSQL fallback · AI temporarily unavailable";
         } catch (error) {
             const message = error instanceof Error ? error.message : "Assistant request failed.";
             addMessage("assistant-error-message", message);
