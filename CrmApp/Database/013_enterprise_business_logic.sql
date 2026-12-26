@@ -234,13 +234,15 @@ END $$;
 CREATE OR REPLACE PROCEDURE clubcrm.sp_activate_membership(
  IN p_member_id uuid, IN p_package_id integer, IN p_payment_id uuid, IN p_actor uuid)
 LANGUAGE plpgsql AS $$
-DECLARE pkg record; pay record; v_start timestamptz:=now();
+DECLARE pkg record; pay record; v_start timestamptz;
 BEGIN
  SELECT * INTO pkg FROM clubcrm.membership_packages WHERE id=p_package_id AND clubcrm.fn_package_is_sellable(id) FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Membership package is not active or configured for sale'; END IF;
  SELECT * INTO pay FROM clubcrm.payment_transactions WHERE id=p_payment_id AND member_id=p_member_id FOR UPDATE;
  IF NOT FOUND OR pay.status<>'Completed' OR pay.amount<>pkg.fee OR pay.currency_code<>pkg.currency_code THEN RAISE EXCEPTION 'Verified completed payment matching package fee and currency is required'; END IF;
  IF NOT clubcrm.fn_member_is_live(p_member_id) THEN RAISE EXCEPTION 'Member is not a LIVE record'; END IF;
+ IF pay.transaction_type NOT IN ('Membership Join','Membership Renewal') THEN RAISE EXCEPTION 'Payment transaction is not a membership join or renewal'; END IF;
+ SELECT greatest(now(),coalesce(max(expires_at),now())) INTO v_start FROM clubcrm.memberships WHERE member_id=p_member_id AND status IN ('Active','Expiring Soon');
  INSERT INTO clubcrm.memberships(id,member_id,category,starts_at,expires_at,status,fee,package_id)
  VALUES(gen_random_uuid(),p_member_id,pkg.category,v_start,v_start+make_interval(days=>pkg.duration_days),'Active',pkg.fee,pkg.id)
  ON CONFLICT(member_id) DO UPDATE SET category=excluded.category,starts_at=excluded.starts_at,expires_at=excluded.expires_at,status='Active',fee=excluded.fee,package_id=excluded.package_id;
@@ -287,8 +289,13 @@ END $$;
 
 CREATE OR REPLACE PROCEDURE clubcrm.sp_redeem_reward(IN p_member_id uuid, IN p_reward_id uuid, IN p_key varchar)
 LANGUAGE plpgsql AS $$
-DECLARE r record;
+DECLARE r record; existing_redemption record;
 BEGIN
+ SELECT * INTO existing_redemption FROM clubcrm.reward_redemptions WHERE idempotency_key=p_key;
+ IF FOUND THEN
+  IF existing_redemption.member_id=p_member_id AND existing_redemption.reward_id=p_reward_id THEN RETURN; END IF;
+  RAISE EXCEPTION 'Reward redemption idempotency key was already used for another request';
+ END IF;
  SELECT * INTO r FROM clubcrm.rewards WHERE id=p_reward_id AND status='Active' AND NOT is_test FOR UPDATE;
  IF NOT FOUND OR NOT clubcrm.fn_reward_is_redeemable(p_member_id,p_reward_id) THEN RAISE EXCEPTION 'Reward is unavailable or member has insufficient points'; END IF;
  INSERT INTO clubcrm.reward_redemptions(id,member_id,reward_id,points_spent,idempotency_key)
@@ -298,15 +305,21 @@ END $$;
 
 CREATE OR REPLACE PROCEDURE clubcrm.sp_checkin_venue(IN p_entry_id uuid, IN p_venue_id uuid, IN p_member_id uuid, IN p_person_name varchar, IN p_actor uuid)
 LANGUAGE plpgsql AS $$
-DECLARE cap integer; current_count integer; v_package integer; rule record;
+DECLARE cap integer; current_count integer; v_package integer; rule record; has_rule boolean; daily_count integer;
 BEGIN
  IF NOT clubcrm.fn_venue_is_active(p_venue_id) THEN RAISE EXCEPTION 'Venue is inactive'; END IF;
+ IF NOT clubcrm.fn_user_has_venue_access(p_actor,p_venue_id) THEN RAISE EXCEPTION 'Operator does not have access to this venue'; END IF;
  IF p_member_id IS NOT NULL THEN
   IF NOT clubcrm.fn_member_has_active_membership(p_member_id) THEN RAISE EXCEPTION 'Member must have an active membership'; END IF;
   SELECT package_id INTO v_package FROM clubcrm.memberships WHERE member_id=p_member_id;
   SELECT * INTO rule FROM clubcrm.venue_membership_rules WHERE venue_id=p_venue_id AND (package_id=v_package OR package_id IS NULL) ORDER BY package_id NULLS LAST LIMIT 1;
-  IF FOUND AND NOT rule.is_allowed THEN RAISE EXCEPTION 'Membership package is not permitted at this venue'; END IF;
-  IF FOUND AND rule.opens_at IS NOT NULL AND (localtime<rule.opens_at OR localtime>rule.closes_at) THEN RAISE EXCEPTION 'Venue access is outside configured hours'; END IF;
+  has_rule:=FOUND;
+  IF has_rule AND NOT rule.is_allowed THEN RAISE EXCEPTION 'Membership package is not permitted at this venue'; END IF;
+  IF has_rule AND rule.opens_at IS NOT NULL AND (localtime<rule.opens_at OR localtime>rule.closes_at) THEN RAISE EXCEPTION 'Venue access is outside configured hours'; END IF;
+  IF has_rule THEN
+   SELECT count(*) INTO daily_count FROM clubcrm.venue_entries WHERE member_id=p_member_id AND venue_id=p_venue_id AND entered_at::date=current_date;
+   IF daily_count>=rule.max_entries_per_day THEN RAISE EXCEPTION 'Configured daily venue entry limit reached'; END IF;
+  END IF;
  END IF;
  SELECT max_capacity INTO cap FROM clubcrm.venues WHERE id=p_venue_id FOR UPDATE;
  current_count:=clubcrm.fn_venue_current_occupancy(p_venue_id);
@@ -324,9 +337,17 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE PROCEDURE clubcrm.sp_create_booking(IN p_booking_id uuid, IN p_member_id uuid, IN p_machine_id uuid, IN p_start timestamptz, IN p_end timestamptz, IN p_key varchar, IN p_actor uuid)
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql AS $
+DECLARE v_package_id integer; v_max_bookings integer:=1; v_bookings_today integer;
 BEGIN
+ PERFORM 1 FROM clubcrm.gaming_machines WHERE id=p_machine_id FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Gaming station does not exist'; END IF;
  IF NOT clubcrm.fn_member_can_book(p_member_id,p_machine_id,p_start,p_end) THEN RAISE EXCEPTION 'Member or station is not eligible for this booking window'; END IF;
+ SELECT package_id INTO v_package_id FROM clubcrm.memberships WHERE member_id=p_member_id AND status='Active';
+ SELECT max_bookings_per_day INTO v_max_bookings FROM clubcrm.membership_benefit_rules WHERE package_id=v_package_id;
+ IF NOT FOUND THEN v_max_bookings:=1; END IF;
+ SELECT count(*) INTO v_bookings_today FROM clubcrm.bookings WHERE member_id=p_member_id AND starts_at::date=p_start::date AND status NOT IN ('Cancelled');
+ IF v_bookings_today>=v_max_bookings THEN RAISE EXCEPTION 'Membership package daily booking limit reached'; END IF;
  INSERT INTO clubcrm.bookings(id,member_id,machine_id,starts_at,ends_at,status,idempotency_key,created_by_user_id,updated_by_user_id)
  VALUES(p_booking_id,p_member_id,p_machine_id,p_start,p_end,'Pending',p_key,p_actor,p_actor);
 END $$;
@@ -419,9 +440,12 @@ CREATE OR REPLACE PROCEDURE clubcrm.sp_create_draw_entry(IN p_entry_id uuid, IN 
 LANGUAGE plpgsql AS $$
 BEGIN
  IF NOT clubcrm.fn_member_has_active_membership(p_member_id) THEN RAISE EXCEPTION 'Active membership required for draw entry'; END IF;
+ IF clubcrm.fn_member_ticket_balance(p_member_id)<1 THEN RAISE EXCEPTION 'One member ticket is required for draw entry'; END IF;
  IF NOT EXISTS(SELECT 1 FROM clubcrm.draws WHERE id=p_draw_id AND status IN ('Open','Active') AND (scheduled_at IS NULL OR scheduled_at>=now())) THEN RAISE EXCEPTION 'Draw is not accepting entries'; END IF;
  INSERT INTO clubcrm.draw_entries(id,draw_id,member_id,ticket_number,entered_by_user_id,entered_at)
  VALUES(p_entry_id,p_draw_id,p_member_id,p_ticket_number,p_actor,now());
+ INSERT INTO clubcrm.member_ticket_ledger(id,member_id,quantity,is_electronic,operation,reason,idempotency_key,approved_by_user_id)
+ VALUES(gen_random_uuid(),p_member_id,1,false,'Redeemed','Draw entry ticket','draw-entry-'||p_entry_id::text,p_actor);
 END $$;
 
 CREATE OR REPLACE PROCEDURE clubcrm.sp_queue_member_notification(IN p_notification_id uuid, IN p_member_id uuid, IN p_title varchar, IN p_body varchar)
@@ -646,6 +670,9 @@ BEGIN
   VALUES(p_id,p_campaign_id,p_member_id,p_channel,p_recipient,p_subject,p_body,'Queued',true);
  ELSE
   IF p_member_id IS NULL OR NOT clubcrm.fn_campaign_member_eligible(p_campaign_id,p_member_id) THEN RAISE EXCEPTION 'Member is not eligible or opted out of this campaign channel'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM clubcrm.campaigns WHERE id=p_campaign_id AND channel=p_channel) THEN RAISE EXCEPTION 'Delivery channel does not match campaign configuration'; END IF;
+  IF p_channel='Email' AND NOT EXISTS(SELECT 1 FROM clubcrm.members WHERE id=p_member_id AND lower(email)=lower(p_recipient) AND enable_email) THEN RAISE EXCEPTION 'Email recipient does not match member opt-in'; END IF;
+  IF p_channel='SMS' AND NOT EXISTS(SELECT 1 FROM clubcrm.members WHERE id=p_member_id AND phone=p_recipient AND enable_sms) THEN RAISE EXCEPTION 'SMS recipient does not match member opt-in'; END IF;
   INSERT INTO clubcrm.campaign_deliveries(id,campaign_id,member_id,channel,recipient,rendered_subject,rendered_body,status,is_test)
   VALUES(p_id,p_campaign_id,p_member_id,p_channel,p_recipient,p_subject,p_body,'Queued',false);
  END IF;
