@@ -97,7 +97,7 @@ app.MapGet("/health/ready", async (NpgsqlDataSource database, CancellationToken 
     await using var connection = await database.OpenConnectionAsync(cancellationToken);
     await using var command = new NpgsqlCommand("SELECT 1", connection);
     await command.ExecuteScalarAsync(cancellationToken);
-    return Results.Ok(new { status = "ready", database = "connected" });
+    return Results.Ok(new { status = "ready", database = "connected", aiGatewayConfigured = !string.IsNullOrWhiteSpace(app.Configuration["NEON_AI_GATEWAY_BASE_URL"]) && !string.IsNullOrWhiteSpace(app.Configuration["NEON_AI_GATEWAY_TOKEN"]) });
 }).AllowAnonymous();
 app.MapControllerRoute(
     name: "default",
