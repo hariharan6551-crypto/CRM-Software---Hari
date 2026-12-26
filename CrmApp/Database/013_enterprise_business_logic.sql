@@ -337,7 +337,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE PROCEDURE clubcrm.sp_create_booking(IN p_booking_id uuid, IN p_member_id uuid, IN p_machine_id uuid, IN p_start timestamptz, IN p_end timestamptz, IN p_key varchar, IN p_actor uuid)
-LANGUAGE plpgsql AS $
+LANGUAGE plpgsql AS $booking$
 DECLARE v_package_id integer; v_max_bookings integer:=1; v_bookings_today integer;
 BEGIN
  PERFORM 1 FROM clubcrm.gaming_machines WHERE id=p_machine_id FOR UPDATE;
