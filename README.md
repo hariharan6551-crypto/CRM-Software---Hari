@@ -68,3 +68,15 @@ The local import completed on 2026-12-12: exactly 5,000 TEST profiles across 30 
 `CrmApp/Database/005_clubnex_synthetic_gamers.sql` creates the `clubnex.gamers` test schema, tier rules, package references and a repeatable 5,000-row fictional gamer import. `clubnex_synthetic_gamers_5000.csv` is a verified export of that test table. Every row has `record_status = 'TEST'`, and names, addresses/cities, `.invalid` test emails and test phone numbers must never be presented as genuine people or imported into production. These synthetic gamer records are separate from `clubcrm.members`; the production dashboard no longer counts or displays the TEST gamer total.
 
 Apply migration 005 only to a development/test database. The ASP.NET `/Gamers` screens list, search, filter and mutate these TEST records, while the normal `/Contacts` screens remain for authorized genuine-member workflows.
+
+
+## CLUBNEX enterprise implementation update
+
+- Migration `013_enterprise_business_logic.sql` adds membership benefit rules, venue/package access rules, persistent NEXO AI conversations, message history and explicit action approvals.
+- The migration adds 36 business functions and 53 stored procedures (including an explicit cursor-based expiry routine), audit triggers and operational indexes. Existing routines remain in place.
+- The routines cover member registration and duplicate checks, paid join/renewal, ticket entitlements and redemption, loyalty/rewards, venue capacity and daily entry limits, station availability and booking limits, session lifecycle, event ticket check-in, draw-entry ticket consumption, support workflows, campaign opt-in, notifications, expiry reconciliation, access permissions and NEXO approval records.
+- Migration `014_synthetic_test_members_import.sql` loads the existing 5,000 synthetic source records into `clubcrm.members` with `record_status='TEST'`, preserving the original source attributes in `clubcrm.synthetic_member_source_data`. It is idempotent and does not delete or overwrite LIVE member records.
+- NEXO AI uses the branch-scoped Neon AI Gateway credentials, persists multi-turn conversation history, and receives only permission-checked CRM summaries. It does not execute consequential actions; approvals are stored separately for secure application workflows.
+- The app container now uses the Debian .NET 10 image family. The Vercel runtime log identified a separate production database authentication failure for the `crm_app` role; its password was rotated and the encrypted production connection setting was updated.
+
+**Validation note:** SQL migration execution and positive/negative workflow tests were run against a disposable Neon validation branch before applying the additive migrations to the production branch. Production row counts and permissions must be rechecked after each deployment.
