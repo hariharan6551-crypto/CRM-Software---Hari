@@ -726,7 +726,7 @@ GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA clubcrm TO crm_app;
 GRANT EXECUTE ON ALL PROCEDURES IN SCHEMA clubcrm TO crm_app;
 
 CREATE OR REPLACE PROCEDURE clubcrm.sp_cursor_refresh_expired_memberships()
-LANGUAGE plpgsql AS $
+LANGUAGE plpgsql AS $cursor$
 DECLARE membership_cursor CURSOR FOR SELECT id FROM clubcrm.memberships WHERE status IN ('Active','Expiring Soon') AND expires_at<=now(); v_membership_id uuid;
 BEGIN
  OPEN membership_cursor;
@@ -737,6 +737,6 @@ BEGIN
  END LOOP;
  CLOSE membership_cursor;
  CALL clubcrm.sp_reconcile_membership_status();
-END $;
+END $cursor$;
 
 COMMIT;
