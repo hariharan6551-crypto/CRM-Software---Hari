@@ -234,7 +234,7 @@ END $$;
 CREATE OR REPLACE PROCEDURE clubcrm.sp_activate_membership(
  IN p_member_id uuid, IN p_package_id integer, IN p_payment_id uuid, IN p_actor uuid)
 LANGUAGE plpgsql AS $$
-DECLARE pkg record; pay record; v_start timestamptz;
+DECLARE pkg record; pay record; v_start timestamptz; v_expiry timestamptz;
 BEGIN
  SELECT * INTO pkg FROM clubcrm.membership_packages WHERE id=p_package_id AND clubcrm.fn_package_is_sellable(id) FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Membership package is not active or configured for sale'; END IF;
@@ -242,9 +242,11 @@ BEGIN
  IF NOT FOUND OR pay.status<>'Completed' OR pay.amount<>pkg.fee OR pay.currency_code<>pkg.currency_code THEN RAISE EXCEPTION 'Verified completed payment matching package fee and currency is required'; END IF;
  IF NOT clubcrm.fn_member_is_live(p_member_id) THEN RAISE EXCEPTION 'Member is not a LIVE record'; END IF;
  IF pay.transaction_type NOT IN ('Membership Join','Membership Renewal') THEN RAISE EXCEPTION 'Payment transaction is not a membership join or renewal'; END IF;
- SELECT greatest(now(),coalesce(max(expires_at),now())) INTO v_start FROM clubcrm.memberships WHERE member_id=p_member_id AND status IN ('Active','Expiring Soon');
+ SELECT CASE WHEN max(expires_at)>now() THEN min(starts_at) ELSE now() END,
+        greatest(now(),coalesce(max(expires_at),now()))
+ INTO v_start,v_expiry FROM clubcrm.memberships WHERE member_id=p_member_id AND status IN ('Active','Expiring Soon');
  INSERT INTO clubcrm.memberships(id,member_id,category,starts_at,expires_at,status,fee,package_id)
- VALUES(gen_random_uuid(),p_member_id,pkg.category,v_start,v_start+make_interval(days=>pkg.duration_days),'Active',pkg.fee,pkg.id)
+ VALUES(gen_random_uuid(),p_member_id,pkg.category,v_start,v_expiry+make_interval(days=>pkg.duration_days),'Active',pkg.fee,pkg.id)
  ON CONFLICT(member_id) DO UPDATE SET category=excluded.category,starts_at=excluded.starts_at,expires_at=excluded.expires_at,status='Active',fee=excluded.fee,package_id=excluded.package_id;
  UPDATE clubcrm.members SET membership_category=pkg.category,membership_status='Active',approved_by_user_id=p_actor,approved_at=now(),updated_at=now() WHERE id=p_member_id;
  IF EXISTS(SELECT 1 FROM clubcrm.membership_benefit_rules WHERE package_id=p_package_id) THEN
