@@ -1,11 +1,11 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0-bookworm-slim AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY CrmApp/CrmApp.csproj ./CrmApp/
 RUN dotnet restore ./CrmApp/CrmApp.csproj
 COPY CrmApp/ ./CrmApp/
 RUN dotnet publish ./CrmApp/CrmApp.csproj --configuration Release --output /app/publish --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-bookworm-slim AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 ENV ASPNETCORE_ENVIRONMENT=Production
 ENV ASPNETCORE_HTTP_PORTS=8080
