@@ -10,7 +10,8 @@ public sealed class NexaAssistantController(
     DashboardStore dashboardStore,
     ModuleRecordStore moduleRecordStore,
     NexoConversationStore conversationStore,
-    NexoAiService nexoAiService) : Controller
+    NexoAiService nexoAiService,
+    ILogger<NexaAssistantController> logger) : Controller
 {
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -33,6 +34,12 @@ public sealed class NexaAssistantController(
             return Ok(new { reply, conversationId, aiEnabled = aiReply is not null });
         }
         catch (UnauthorizedAccessException) { return Forbid(); }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "NEXO AI request failed for user {UserId}.", userId);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { reply = "NEXO AI is temporarily unavailable because a CRM or AI service request failed. Please retry shortly." });
+        }
     }
 
     private async Task<string> BuildAuthorizedContextAsync(Guid userId, VenueAccessScope venueScope, CancellationToken cancellationToken)
