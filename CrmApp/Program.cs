@@ -2,6 +2,7 @@ using CrmApp.Models;
 using CrmApp.Security;
 using CrmApp.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
@@ -64,6 +65,9 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 builder.Services.AddSingleton(dataSource);
+builder.Services.AddDataProtection().SetApplicationName("CLUBNEX");
+builder.Services.Configure<KeyManagementOptions>(options =>
+    options.XmlRepository = new PostgresXmlRepository(dataSource));
 builder.Services.AddSingleton<ContactStore>();
 builder.Services.AddSingleton<MemberOperationsStore>();
 builder.Services.AddSingleton<EventTicketStore>();
@@ -79,7 +83,16 @@ builder.Services.AddHttpClient<NexoAiService>(client => client.Timeout = TimeSpa
 var app = builder.Build();
 await using (var startupConnection = await dataSource.OpenConnectionAsync())
 {
-    await using var startupCommand = new NpgsqlCommand("SELECT 1", startupConnection);
+    await using var startupCommand = new NpgsqlCommand("""
+        CREATE SCHEMA IF NOT EXISTS clubcrm;
+        CREATE TABLE IF NOT EXISTS clubcrm.data_protection_keys
+        (
+            friendly_name text PRIMARY KEY,
+            key_xml text NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now()
+        );
+        SELECT 1;
+        """, startupConnection);
     await startupCommand.ExecuteScalarAsync();
 }
 app.Logger.LogInformation("PostgreSQL connection verified at startup for {DatabaseName} on {DatabaseHost}.",
