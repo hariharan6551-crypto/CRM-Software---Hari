@@ -165,7 +165,7 @@ public sealed class ContactStore(NpgsqlDataSource dataSource)
         await using var command = new NpgsqlCommand("""
             SELECT EXISTS (
                 SELECT 1 FROM clubcrm.members
-                WHERE record_status = 'LIVE' AND lower(email) = lower(@email)
+                WHERE lower(email) = lower(@email)
                   AND (@excluding_id IS NULL OR id <> @excluding_id)
             );
             """, connection);
