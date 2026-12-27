@@ -109,6 +109,19 @@ public sealed class ContactsController(ContactStore contactStore, AccessControlS
             return BadRequest();
         }
 
+        // Older or cached clients may submit the edit form without the membership-status field.
+        // Preserve the stored value rather than silently resetting it to the model default.
+        if (!Request.HasFormContentType || !Request.Form.ContainsKey(nameof(Contact.MembershipStatus)))
+        {
+            var existingContact = await contactStore.GetAsync(id, cancellationToken);
+            if (existingContact is null)
+            {
+                return NotFound();
+            }
+
+            contact.MembershipStatus = existingContact.MembershipStatus;
+        }
+
         if (ModelState.IsValid && await contactStore.EmailExistsAsync(contact.Email, contact.Id, cancellationToken))
         {
             ModelState.AddModelError(nameof(contact.Email), "A member with this email address already exists.");
