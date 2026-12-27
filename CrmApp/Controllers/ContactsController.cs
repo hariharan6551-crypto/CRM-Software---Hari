@@ -60,6 +60,10 @@ public sealed class ContactsController(ContactStore contactStore, AccessControlS
         {
             ModelState.AddModelError(nameof(contact.Email), "A member with this email address already exists.");
         }
+        if (ModelState.IsValid && await contactStore.PhoneExistsAsync(contact.Phone, cancellationToken: cancellationToken))
+        {
+            ModelState.AddModelError(nameof(contact.Phone), "A live member with this phone number already exists.");
+        }
 
         if (!ModelState.IsValid)
         {
@@ -73,6 +77,11 @@ public sealed class ContactsController(ContactStore contactStore, AccessControlS
         catch (PostgresException exception) when (IsEmailUniqueViolation(exception))
         {
             ModelState.AddModelError(nameof(contact.Email), "A member with this email address already exists.");
+            return View(contact);
+        }
+        catch (PostgresException exception) when (IsPhoneUniqueViolation(exception))
+        {
+            ModelState.AddModelError(nameof(contact.Phone), "A live member with this phone number already exists.");
             return View(contact);
         }
         catch (PostgresException exception) when (IsGamingTierCheckViolation(exception))
@@ -104,6 +113,10 @@ public sealed class ContactsController(ContactStore contactStore, AccessControlS
         {
             ModelState.AddModelError(nameof(contact.Email), "A member with this email address already exists.");
         }
+        if (ModelState.IsValid && await contactStore.PhoneExistsAsync(contact.Phone, contact.Id, cancellationToken))
+        {
+            ModelState.AddModelError(nameof(contact.Phone), "A live member with this phone number already exists.");
+        }
 
         if (!ModelState.IsValid)
         {
@@ -120,6 +133,11 @@ public sealed class ContactsController(ContactStore contactStore, AccessControlS
         catch (PostgresException exception) when (IsEmailUniqueViolation(exception))
         {
             ModelState.AddModelError(nameof(contact.Email), "A member with this email address already exists.");
+            return View(contact);
+        }
+        catch (PostgresException exception) when (IsPhoneUniqueViolation(exception))
+        {
+            ModelState.AddModelError(nameof(contact.Phone), "A live member with this phone number already exists.");
             return View(contact);
         }
         catch (PostgresException exception) when (IsGamingTierCheckViolation(exception))
@@ -209,7 +227,11 @@ public sealed class ContactsController(ContactStore contactStore, AccessControlS
 
     private static bool IsEmailUniqueViolation(PostgresException exception) =>
         exception.SqlState == PostgresErrorCodes.UniqueViolation &&
-        exception.ConstraintName is "members_email_key" or "ux_members_email_lower";
+        exception.ConstraintName is "members_email_key" or "ux_members_email_lower" or "ux_members_email_lower_live";
+
+    private static bool IsPhoneUniqueViolation(PostgresException exception) =>
+        exception.SqlState == PostgresErrorCodes.UniqueViolation &&
+        exception.ConstraintName == "ux_members_phone_digits_live";
 
     private static bool IsGamingTierCheckViolation(PostgresException exception) =>
         exception.SqlState == PostgresErrorCodes.CheckViolation &&
