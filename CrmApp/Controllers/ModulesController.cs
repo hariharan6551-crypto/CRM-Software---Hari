@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace CrmApp.Controllers;
 
 [Route("modules/{moduleSlug}")]
-public sealed class ModulesController(ModuleRecordStore recordStore, AccessControlStore accessControlStore) : Controller
+public sealed class ModulesController(ModuleRecordStore recordStore, AccessControlStore accessControlStore, SystemMonitoringService systemMonitoringService) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index(string moduleSlug, string? search, string? status, CancellationToken cancellationToken)
@@ -14,6 +14,11 @@ public sealed class ModulesController(ModuleRecordStore recordStore, AccessContr
         if (module is null)
         {
             return NotFound();
+        }
+
+        if (string.Equals(module.Slug, "system-monitoring", StringComparison.OrdinalIgnoreCase))
+        {
+            return View("Monitoring", await systemMonitoringService.GetSnapshotAsync(cancellationToken));
         }
 
         var venueScope = await GetVenueScopeAsync(cancellationToken);
