@@ -46,6 +46,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
                     CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_activities AS activity
                      LEFT JOIN clubcrm.gaming_machines AS station ON station.id = activity.machine_id
                      WHERE activity.started_at >= date_trunc('day', now())
+                       AND (activity.member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = activity.member_id AND member.record_status = 'LIVE'))
                        AND (@venue_restricted = false OR station.venue = ANY(@allowed_venues))) ELSE 0 END,
                     CASE WHEN @can_view_rewards THEN (SELECT COALESCE(sum(points_change), 0)
                      FROM clubcrm.loyalty_transactions AS loyalty
