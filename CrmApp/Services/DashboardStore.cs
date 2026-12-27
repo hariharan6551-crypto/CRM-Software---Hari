@@ -52,13 +52,13 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
                      FROM clubcrm.loyalty_transactions AS loyalty
                      JOIN clubcrm.members AS member ON member.id = loyalty.member_id AND member.record_status = 'LIVE'
                      WHERE loyalty.points_change > 0) ELSE 0 END,
-                    CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'Online'
+                    CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'Online' AND station.machine_number NOT LIKE 'TEST-%'
                        AND (@venue_restricted = false OR station.venue = ANY(@allowed_venues))) ELSE 0 END,
-                    CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'In Use'
+                    CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'In Use' AND station.machine_number NOT LIKE 'TEST-%'
                        AND (@venue_restricted = false OR station.venue = ANY(@allowed_venues))) ELSE 0 END,
-                    CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'Maintenance'
+                    CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'Maintenance' AND station.machine_number NOT LIKE 'TEST-%'
                        AND (@venue_restricted = false OR station.venue = ANY(@allowed_venues))) ELSE 0 END,
-                    CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'Offline'
+                    CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'Offline' AND station.machine_number NOT LIKE 'TEST-%'
                        AND (@venue_restricted = false OR station.venue = ANY(@allowed_venues))) ELSE 0 END,
                     CASE WHEN @can_view_members THEN (SELECT count(*) FROM clubcrm.members WHERE record_status = 'TEST') ELSE 0 END;
                 """, connection);
@@ -341,7 +341,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
         await using var command = new NpgsqlCommand("""
             SELECT id, name, description, status, venue, scheduled_at, amount, created_at
             FROM clubcrm.club_module_records
-            WHERE module_slug = 'tickets-events' AND scheduled_at >= now() AND name NOT LIKE 'TEST %'
+            WHERE module_slug = 'tickets-events' AND scheduled_at >= now() AND name NOT LIKE 'TEST %' AND name NOT LIKE 'TEST %'
               AND (@venue_restricted = false OR venue = ANY(@allowed_venues))
             ORDER BY scheduled_at
             LIMIT 5;
