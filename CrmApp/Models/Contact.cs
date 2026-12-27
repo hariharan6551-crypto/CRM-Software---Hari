@@ -59,6 +59,15 @@ public sealed class Contact
 
     public static IReadOnlyList<string> AllowedGamingTiers { get; } = ["Bronze", "Silver", "Gold", "Platinum", "VIP"];
 
+    public static IReadOnlyList<string> AllowedMembershipStatuses { get; } =
+        ["Active", "Inactive", "Suspended", "Self-Excluded", "Partial-Excluded"];
+
+    [Required]
+    [RegularExpression("^(Active|Inactive|Suspended|Self-Excluded|Partial-Excluded)$",
+        ErrorMessage = "Select a valid membership status.")]
+    [Display(Name = "Membership status")]
+    public string MembershipStatus { get; set; } = "Inactive";
+
     [RegularExpression("^(Bronze|Silver|Gold|Platinum|VIP)?$", ErrorMessage = "Select a supported tier: Bronze, Silver, Gold, Platinum, or VIP.")]
     [Display(Name = "Verified gaming tier (optional)")]
     public string? GamingTier { get; set; }
@@ -73,7 +82,6 @@ public sealed class Contact
 
     public string? MemberNumber { get; set; }
     public string? MembershipCategory { get; set; }
-    public string MembershipStatus { get; set; } = "No membership";
     public int LoyaltyPoints { get; set; }
     public long TotalTickets { get; set; }
     public long TotalETickets { get; set; }

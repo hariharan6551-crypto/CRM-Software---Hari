@@ -3,6 +3,7 @@ namespace CrmApp.Models;
 public sealed class DashboardViewModel
 {
     public long TotalMembers { get; init; }
+    public long TestMembers { get; init; }
     public long ActiveMembers { get; init; }
     public long ExpiringMembers { get; init; }
     public long ExpiredMembers { get; init; }

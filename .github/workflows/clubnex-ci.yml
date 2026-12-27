@@ -1,0 +1,30 @@
+name: CLUBNEX CI
+
+on:
+  push:
+    branches:
+      - master
+      - codex-access-check-2026-12-27
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore CrmApp/CrmApp.csproj
+      - name: Build
+        run: dotnet build CrmApp/CrmApp.csproj --configuration Release --no-restore
+      - name: Build Vercel production container
+        run: docker build --file Dockerfile.vercel --tag clubnex:ci .

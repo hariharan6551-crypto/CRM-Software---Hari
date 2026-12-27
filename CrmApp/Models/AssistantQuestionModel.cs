@@ -6,4 +6,6 @@ public sealed class AssistantQuestionModel
 {
     [Required, StringLength(500)]
     public string Question { get; set; } = string.Empty;
+
+    public Guid? ConversationId { get; set; }
 }

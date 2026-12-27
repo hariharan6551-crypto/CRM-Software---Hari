@@ -2,12 +2,24 @@ using CrmApp.Models;
 using CrmApp.Security;
 using CrmApp.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
+// Vercel terminates HTTPS at its edge and forwards the original scheme to the container.
+// Honor the forwarded scheme so secure antiforgery/authentication cookies work behind the proxy.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 var platformPortConfigured = int.TryParse(builder.Configuration["PORT"], out var platformPort) && platformPort is > 0 and <= 65535;
 if (platformPortConfigured)
 {
@@ -18,6 +30,7 @@ var connectionString = PostgresConnectionStringFactory.Create(
     builder.Configuration, builder.Environment.IsProduction());
 var databaseConnection = new NpgsqlConnectionStringBuilder(connectionString);
 var dataSource = NpgsqlDataSource.Create(connectionString);
+var dataProtectionEncryptionKey = builder.Configuration["CLUBNEX_DATA_PROTECTION_KEY"];
 
 builder.Services.AddControllersWithViews(options => options.Filters.AddService<PermissionAuthorizationFilter>());
 builder.Services.AddScoped<AccessControlStore>();
@@ -54,6 +67,9 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 builder.Services.AddSingleton(dataSource);
+builder.Services.AddDataProtection().SetApplicationName("CLUBNEX");
+builder.Services.Configure<KeyManagementOptions>(options =>
+    options.XmlRepository = new PostgresXmlRepository(dataSource, dataProtectionEncryptionKey));
 builder.Services.AddSingleton<ContactStore>();
 builder.Services.AddSingleton<MemberOperationsStore>();
 builder.Services.AddSingleton<EventTicketStore>();
@@ -61,10 +77,15 @@ builder.Services.AddSingleton<GamingOperationsStore>();
 builder.Services.AddSingleton<SupportTicketStore>();
 builder.Services.AddSingleton<VenueAccessStore>();
 builder.Services.AddSingleton<ModuleRecordStore>();
+builder.Services.AddSingleton<MembershipPackageStore>();
 builder.Services.AddSingleton<GamerStore>();
 builder.Services.AddSingleton<DashboardStore>();
+builder.Services.AddSingleton<NexoConversationStore>();
+builder.Services.AddHttpClient<NexoAiService>(client => client.Timeout = TimeSpan.FromSeconds(25));
 
 var app = builder.Build();
+// The production crm_app role is intentionally not a schema owner. Schema changes belong
+// to reviewed database migrations; application startup must only verify connectivity.
 await using (var startupConnection = await dataSource.OpenConnectionAsync())
 {
     await using var startupCommand = new NpgsqlCommand("SELECT 1", startupConnection);
@@ -73,7 +94,8 @@ await using (var startupConnection = await dataSource.OpenConnectionAsync())
 app.Logger.LogInformation("PostgreSQL connection verified at startup for {DatabaseName} on {DatabaseHost}.",
     databaseConnection.Database, databaseConnection.Host);
 
-// Configure the HTTP request pipeline.
+// Configure the HTTP request pipeline. This must run before HTTPS/HSTS, auth and antiforgery.
+app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
@@ -95,7 +117,7 @@ app.MapGet("/health/ready", async (NpgsqlDataSource database, CancellationToken 
     await using var connection = await database.OpenConnectionAsync(cancellationToken);
     await using var command = new NpgsqlCommand("SELECT 1", connection);
     await command.ExecuteScalarAsync(cancellationToken);
-    return Results.Ok(new { status = "ready", database = "connected" });
+    return Results.Ok(new { status = "ready", database = "connected", aiGatewayConfigured = !string.IsNullOrWhiteSpace(app.Configuration["NEON_AI_GATEWAY_BASE_URL"]) && !string.IsNullOrWhiteSpace(app.Configuration["NEON_AI_GATEWAY_TOKEN"]) });
 }).AllowAnonymous();
 app.MapControllerRoute(
     name: "default",

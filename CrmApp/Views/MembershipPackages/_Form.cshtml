@@ -1,0 +1,65 @@
+@model CrmApp.Models.MembershipPackageInput
+<div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+@if (Model.Id is not null)
+{
+    <input asp-for="Id" type="hidden" />
+}
+<div class="row g-3">
+    <div class="col-md-6">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Category" class="form-label"></label>
+        <input asp-for="Category" class="form-control" placeholder="e.g. Standard, Premium, Corporate" />
+        <span asp-validation-for="Category" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="Fee" class="form-label"></label>
+        <input asp-for="Fee" class="form-control" type="number" min="0.01" step="0.01" />
+        <span asp-validation-for="Fee" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="CurrencyCode" class="form-label"></label>
+        <input asp-for="CurrencyCode" class="form-control text-uppercase" maxlength="3" placeholder="INR" />
+        <span asp-validation-for="CurrencyCode" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="DurationDays" class="form-label"></label>
+        <input asp-for="DurationDays" class="form-control" type="number" min="1" max="3650" />
+        <span asp-validation-for="DurationDays" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="MemberTicketQuota" class="form-label"></label>
+        <input asp-for="MemberTicketQuota" class="form-control" type="number" min="0" />
+        <span asp-validation-for="MemberTicketQuota" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="ElectronicTicketQuota" class="form-label"></label>
+        <input asp-for="ElectronicTicketQuota" class="form-control" type="number" min="0" />
+        <span asp-validation-for="ElectronicTicketQuota" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="LoyaltyPointsPerCurrency" class="form-label"></label>
+        <input asp-for="LoyaltyPointsPerCurrency" class="form-control" type="number" min="0" step="0.001" />
+        <span asp-validation-for="LoyaltyPointsPerCurrency" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="MaxGuestsPerVisit" class="form-label"></label>
+        <input asp-for="MaxGuestsPerVisit" class="form-control" type="number" min="0" />
+        <span asp-validation-for="MaxGuestsPerVisit" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="MaxBookingsPerDay" class="form-label"></label>
+        <input asp-for="MaxBookingsPerDay" class="form-control" type="number" min="1" />
+        <span asp-validation-for="MaxBookingsPerDay" class="text-danger"></span>
+    </div>
+    <div class="col-12">
+        <div class="form-check">
+            <input asp-for="IsActive" class="form-check-input" />
+            <label asp-for="IsActive" class="form-check-label"></label>
+        </div>
+        <small class="text-secondary">Enable only after checking the price, currency and benefits with the club's approved configuration.</small>
+    </div>
+</div>

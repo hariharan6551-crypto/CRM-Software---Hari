@@ -5,6 +5,7 @@ const assistantStatus = document.querySelector("#assistantStatus");
 if (assistantForm && assistantHistory && assistantStatus) {
     const questionInput = assistantForm.querySelector("input[name='Question']");
     const sendButton = assistantForm.querySelector("button[type='submit']");
+    const conversationInput = assistantForm.querySelector("input[name='ConversationId']");
 
     const addMessage = (className, text) => {
         const message = document.createElement("div");
@@ -30,13 +31,30 @@ if (assistantForm && assistantHistory && assistantStatus) {
                 body: formData,
                 headers: { "X-Requested-With": "XMLHttpRequest" }
             });
-            const result = await response.json();
+            const responseText = await response.text();
+            const contentType = response.headers.get("content-type") || "";
+            let result = null;
+            if (contentType.includes("application/json") && responseText.trim()) {
+                try {
+                    result = JSON.parse(responseText);
+                } catch {
+                    throw new Error("NEXO AI returned an incomplete response. Please retry; your question was not lost.");
+                }
+            }
+
             if (!response.ok) {
-                throw new Error(result.reply || `The assistant request failed (${response.status}).`);
+                if (response.status === 401 || response.status === 403 || response.redirected) {
+                    throw new Error("Your secure session may have expired. Refresh the page and sign in again.");
+                }
+                throw new Error(result?.reply || `The assistant request failed (${response.status}).`);
+            }
+            if (!result || typeof result.reply !== "string" || !result.reply.trim()) {
+                throw new Error("NEXO AI returned no readable answer. Please retry.");
             }
 
             addMessage("assistant-response", result.reply);
-            assistantStatus.textContent = "Live CRM data · AI provider not configured";
+            if (conversationInput && result.conversationId) conversationInput.value = result.conversationId;
+            assistantStatus.textContent = result.aiEnabled ? "NEXO AI · Neon AI Gateway · conversation saved" : "Secure PostgreSQL fallback · AI temporarily unavailable";
         } catch (error) {
             const message = error instanceof Error ? error.message : "Assistant request failed.";
             addMessage("assistant-error-message", message);

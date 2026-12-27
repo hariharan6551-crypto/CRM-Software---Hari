@@ -3,6 +3,7 @@
 <div class="row g-3">
 	<div class="col-md-6"><label asp-for="Name" class="form-label"></label><input asp-for="Name" class="form-control" autocomplete="name" /><span asp-validation-for="Name" class="text-danger"></span></div>
 	<div class="col-md-6"><label asp-for="Phone" class="form-label"></label><input asp-for="Phone" class="form-control" type="tel" autocomplete="tel" placeholder="Include the member-provided country code" /><span asp-validation-for="Phone" class="text-danger"></span></div>
+	<div class="col-md-6"><label asp-for="MembershipStatus" class="form-label"></label><select asp-for="MembershipStatus" class="form-select" aria-describedby="membershipStatusHelp"><option value="">Select status</option>@foreach (var status in Contact.AllowedMembershipStatuses) { <option value="@status">@status</option> }</select><small id="membershipStatusHelp" class="form-text text-secondary">Self-excluded and partially excluded members must be handled according to venue access and responsible-play policies.</small><span asp-validation-for="MembershipStatus" class="text-danger"></span></div>
 	<div class="col-md-6"><label asp-for="Email" class="form-label"></label><input asp-for="Email" class="form-control" autocomplete="email" /><span asp-validation-for="Email" class="text-danger"></span></div>
 	<div class="col-md-6"><label asp-for="Company" class="form-label"></label><input asp-for="Company" class="form-control" autocomplete="organization" /><span asp-validation-for="Company" class="text-danger"></span></div>
 	<div class="col-12"><label asp-for="AddressLine1" class="form-label"></label><input asp-for="AddressLine1" class="form-control" autocomplete="address-line1" /><span asp-validation-for="AddressLine1" class="text-danger"></span></div>
@@ -14,6 +15,7 @@
 	<div class="col-md-6"><label asp-for="Birthday" class="form-label"></label><input asp-for="Birthday" class="form-control" type="date" /><span asp-validation-for="Birthday" class="text-danger"></span></div>
 	<div class="col-md-6"><label asp-for="GamerPassCard" class="form-label"></label><input asp-for="GamerPassCard" class="form-control" /><span asp-validation-for="GamerPassCard" class="text-danger"></span></div>
 	<div class="col-md-6"><label asp-for="CardCreatedDate" class="form-label"></label><input asp-for="CardCreatedDate" class="form-control" type="date" /><span asp-validation-for="CardCreatedDate" class="text-danger"></span></div>
+	
 	<div class="col-md-6"><label asp-for="GamingTier" class="form-label"></label><select asp-for="GamingTier" class="form-select"><option value="">Not specified</option>@foreach (var tier in Contact.AllowedGamingTiers) { <option value="@tier">@tier</option> }</select><span asp-validation-for="GamingTier" class="text-danger"></span></div>
 	<div class="col-12"><fieldset><legend class="h6">Member communication and access preferences</legend><div class="row g-2">
 		<div class="col-sm-6 form-check"><input asp-for="EnableSms" class="form-check-input" /><label asp-for="EnableSms" class="form-check-label">SMS</label></div>

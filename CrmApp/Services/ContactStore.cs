@@ -13,8 +13,7 @@ public sealed class ContactStore(NpgsqlDataSource dataSource)
             SELECT member.id, member.full_name, member.email, member.company, member.phone, member.notes,
                    member.created_at, member.member_number,
                    COALESCE(membership.category, member.membership_category),
-                   CASE WHEN member.membership_status = 'Inactive' THEN 'Inactive'
-                        ELSE COALESCE(membership.status, 'No membership') END,
+                   member.membership_status,
                    member.address_line_1, member.address_line_2, member.city, member.state_province,
                    member.postal_code, member.country_code, member.birthday, member.gamer_pass_card,
                    member.card_created_date, member.gaming_tier, member.enable_sms, member.enable_email,
@@ -124,8 +123,7 @@ public sealed class ContactStore(NpgsqlDataSource dataSource)
             SELECT member.id, member.full_name, member.email, member.company, member.phone, member.notes,
                    member.created_at, member.member_number,
                    COALESCE(membership.category, member.membership_category),
-                   CASE WHEN member.membership_status = 'Inactive' THEN 'Inactive'
-                        ELSE COALESCE(membership.status, 'No membership') END,
+                   member.membership_status,
                    member.address_line_1, member.address_line_2, member.city, member.state_province,
                    member.postal_code, member.country_code, member.birthday, member.gamer_pass_card,
                    member.card_created_date, member.gaming_tier, member.enable_sms, member.enable_email,
@@ -167,10 +165,35 @@ public sealed class ContactStore(NpgsqlDataSource dataSource)
         await using var command = new NpgsqlCommand("""
             SELECT EXISTS (
                 SELECT 1 FROM clubcrm.members
-                WHERE lower(email) = lower(@email) AND (@excluding_id IS NULL OR id <> @excluding_id)
+                WHERE lower(email) = lower(@email)
+                  AND (@excluding_id IS NULL OR id <> @excluding_id)
             );
             """, connection);
         command.Parameters.AddWithValue("email", email.Trim());
+        command.Parameters.AddWithValue("excluding_id", NpgsqlDbType.Uuid, (object?)excludingId ?? DBNull.Value);
+        return (bool)(await command.ExecuteScalarAsync(cancellationToken) ?? false);
+    }
+
+    public async Task<bool> PhoneExistsAsync(string? phone, Guid? excludingId = null, CancellationToken cancellationToken = default)
+    {
+        var normalizedPhone = string.IsNullOrWhiteSpace(phone)
+            ? string.Empty
+            : new string(phone.Where(char.IsDigit).ToArray());
+        if (normalizedPhone.Length == 0)
+        {
+            return false;
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            SELECT EXISTS (
+                SELECT 1 FROM clubcrm.members
+                WHERE record_status = 'LIVE'
+                  AND regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') = @phone
+                  AND (@excluding_id IS NULL OR id <> @excluding_id)
+            );
+            """, connection);
+        command.Parameters.AddWithValue("phone", normalizedPhone);
         command.Parameters.AddWithValue("excluding_id", NpgsqlDbType.Uuid, (object?)excludingId ?? DBNull.Value);
         return (bool)(await command.ExecuteScalarAsync(cancellationToken) ?? false);
     }
@@ -199,7 +222,7 @@ public sealed class ContactStore(NpgsqlDataSource dataSource)
                     @address_line_1, @address_line_2, @city, @state_province, @postal_code, @country_code,
                     @birthday, @gamer_pass_card, @card_created_date, @gaming_tier,
                     @enable_sms, @enable_email, @enable_push, @enable_door_access,
-                    'Inactive', now())
+                    @membership_status, now())
             RETURNING member_number, created_at;
             """, connection, transaction))
         {
@@ -228,7 +251,8 @@ public sealed class ContactStore(NpgsqlDataSource dataSource)
                 city = @city, state_province = @state_province, postal_code = @postal_code,
                 country_code = @country_code, birthday = @birthday,
                 gamer_pass_card = @gamer_pass_card, card_created_date = @card_created_date,
-                gaming_tier = @gaming_tier, enable_sms = @enable_sms, enable_email = @enable_email,
+                gaming_tier = @gaming_tier, membership_status = @membership_status,
+                enable_sms = @enable_sms, enable_email = @enable_email,
                     enable_push = @enable_push, enable_door_access = @enable_door_access, updated_at = now()
                 WHERE id = @id AND record_status = 'LIVE';
             """, connection);
@@ -319,6 +343,7 @@ public sealed class ContactStore(NpgsqlDataSource dataSource)
         command.Parameters.AddWithValue("gamer_pass_card", NpgsqlDbType.Varchar, (object?)NormalizeOptional(contact.GamerPassCard) ?? DBNull.Value);
         command.Parameters.AddWithValue("card_created_date", NpgsqlDbType.Date, (object?)contact.CardCreatedDate ?? DBNull.Value);
         command.Parameters.AddWithValue("gaming_tier", NpgsqlDbType.Varchar, (object?)NormalizeOptional(contact.GamingTier) ?? DBNull.Value);
+        command.Parameters.AddWithValue("membership_status", contact.MembershipStatus);
         command.Parameters.AddWithValue("enable_sms", contact.EnableSms);
         command.Parameters.AddWithValue("enable_email", contact.EnableEmail);
         command.Parameters.AddWithValue("enable_push", contact.EnablePush);

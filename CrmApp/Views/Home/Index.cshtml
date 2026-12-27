@@ -50,6 +50,14 @@
 
     <header class="overview-heading"><div><h1>Enterprise Overview</h1><p>Welcome back, @User.Identity?.Name! Here’s what’s happening across your Club.</p></div><div class="live-state"><i class="live-dot"></i>PostgreSQL connected<small>Refreshed @Model.LastUpdatedUtc.ToLocalTime().ToString("dd MMM yyyy, h:mm tt")</small></div></header>
 
+    @if (Model.CanViewMembers && Model.TestMembers > 0)
+    {
+        <section class="dashboard-card panel-card mb-3" aria-label="Isolated test data status">
+            <div class="panel-heading"><h2><span class="panel-icon blue">TEST</span>Test data · isolated from live operations</h2><span class="chart-kind">@Model.TestMembers.ToString("N0") test members</span></div>
+            <p class="small text-secondary mb-0">These generated records are stored with record_status = TEST. They are excluded from live member totals, revenue, payments, membership health and operational reports. No real payments or gaming activity are fabricated.</p>
+        </section>
+    }
+
     <div class="dashboard-columns">
         <main class="dashboard-main">
             <section class="kpi-grid" aria-label="Live key performance indicators">
@@ -165,16 +173,16 @@
             <div class="assistant-body">
                 <div class="robot-illustration" aria-hidden="true"><span class="robot-sparkle sparkle-one">✦</span><span class="robot-sparkle sparkle-two">✦</span><div class="robot-head"><i class="robot-eye"></i><i class="robot-eye"></i><span class="robot-smile"></span></div><div class="robot-body">✦</div><div class="robot-arm"></div></div>
                 <h2>NEXO AI</h2><p>Hello @User.Identity?.Name! I’m NEXO AI. How can I help you today?</p>
-                <p class="small text-secondary">Data-only assistant. A generative AI provider is not configured; responses below use permitted live CRM summaries only.</p>
+                <p class="small text-secondary">NEXO AI · REXO Assistant · permission-scoped PostgreSQL insights and multi-turn memory.</p>
                 <div id="assistantHistory" class="assistant-history" aria-live="polite"></div>
                 @if (Model.CanViewFinancialData) { <button type="button" class="assistant-prompt" data-assistant-question="Summarize today’s revenue"><span>▥</span>Summarize today’s revenue</button> }
                 @if (Model.CanViewMemberships) { <button type="button" class="assistant-prompt" data-assistant-question="Which memberships are expiring?"><span>♟</span>Find expiring memberships</button> }
                 @if (Model.CanViewGaming) { <button type="button" class="assistant-prompt" data-assistant-question="How many gaming stations are available?"><span>🎮</span>Check station availability</button> }
                 @if (Model.CanViewEvents) { <button type="button" class="assistant-prompt" data-assistant-question="What events are coming up?"><span>▧</span>Upcoming events</button> }
                 <form id="assistantForm" class="assistant-input" asp-controller="NexaAssistant" asp-action="Ask" method="post">
-                    @Html.AntiForgeryToken()<input name="Question" maxlength="500" required placeholder="Ask about your business..." aria-label="Ask NEXO AI a business question" /><button type="submit" aria-label="Send question">➤</button>
+                    @Html.AntiForgeryToken()<input type="hidden" name="ConversationId" /><input name="Question" maxlength="500" required placeholder="Ask about your business..." aria-label="Ask NEXO AI a business question" /><button type="submit" aria-label="Send question">➤</button>
                 </form>
-                <div id="assistantStatus" class="small text-secondary mt-2" role="status">Generative AI is not configured.</div>
+                <div id="assistantStatus" class="small text-secondary mt-2" role="status">NEXO AI ready · secure CRM context</div>
             </div>
         </aside>
     </div>
