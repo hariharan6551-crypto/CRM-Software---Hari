@@ -15,10 +15,20 @@ public sealed class NexoAiService(
         string authorizedCrmContext,
         CancellationToken cancellationToken)
     {
-        var baseUrl = configuration["NEON_AI_GATEWAY_BASE_URL"];
-        var token = configuration["NEON_AI_GATEWAY_TOKEN"];
-        if (string.IsNullOrWhiteSpace(baseUrl) || string.IsNullOrWhiteSpace(token))
+        // Prefer a provider-neutral OpenAI-compatible endpoint. Neon AI Gateway remains
+        // supported as a legacy fallback, but is never required by CLUBNEX.
+        var baseUrl = configuration["NEXO_AI_BASE_URL"]
+            ?? configuration["OPENAI_BASE_URL"]
+            ?? configuration["NEON_AI_GATEWAY_BASE_URL"];
+        var token = configuration["NEXO_AI_API_KEY"]
+            ?? configuration["OPENAI_API_KEY"]
+            ?? configuration["NEON_AI_GATEWAY_TOKEN"];
+        var model = configuration["NEXO_AI_MODEL"]
+            ?? configuration["OPENAI_MODEL"]
+            ?? configuration["NEON_AI_GATEWAY_MODEL"];
+        if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(model))
             return null;
+        baseUrl = string.IsNullOrWhiteSpace(baseUrl) ? "https://api.openai.com/v1" : baseUrl;
 
         var messages = new List<object>
         {
@@ -47,10 +57,9 @@ public sealed class NexoAiService(
             content = $"Authorized live CRM context (source: PostgreSQL; do not exceed this scope):\n{authorizedCrmContext}\n\nUser question: {question}"
         });
 
-        var model = configuration["NEON_AI_GATEWAY_MODEL"] ?? "gpt-5-mini";
         using var request = new HttpRequestMessage(
             HttpMethod.Post,
-            $"{baseUrl.TrimEnd('/')}/v1/chat/completions");
+            $"{baseUrl.TrimEnd('/')}/chat/completions");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Content = JsonContent.Create(new
         {
