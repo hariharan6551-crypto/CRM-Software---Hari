@@ -28,8 +28,13 @@ public sealed class NexaAssistantController(
 
             var venueScope = await accessControlStore.GetVenueScopeAsync(userId, cancellationToken);
             var context = await BuildAuthorizedContextAsync(userId, venueScope, cancellationToken);
-            var aiReply = await nexoAiService.GenerateReplyAsync(history, model.Question.Trim(), context, cancellationToken);
-            var reply = aiReply ?? "NEXO AI is temporarily unavailable. " + context;
+            var question = model.Question.Trim();
+            var normalizedQuestion = question.Trim().TrimEnd('!', '.', '?', ',').ToLowerInvariant();
+            var isGreeting = normalizedQuestion is "hi" or "hello" or "hey" or "good morning" or "good afternoon" or "good evening";
+            var aiReply = isGreeting
+                ? "Hi! How can I help you?"
+                : await nexoAiService.GenerateReplyAsync(history, question, context, cancellationToken);
+            var reply = aiReply ?? "I can read your authorized CLUBNEX database, but the AI text provider is not configured. Here is the latest verified database summary:\n" + context;
             await conversationStore.AddMessageAsync(conversationId, userId, "assistant", reply, cancellationToken);
             return Ok(new { reply, conversationId, aiEnabled = aiReply is not null });
         }
@@ -56,6 +61,8 @@ public sealed class NexaAssistantController(
         {
             var d = await dashboardStore.GetAsync(members, memberships, finance, gaming, false, events, cancellationToken, venueScope);
             if (members) lines.Add($"LIVE members: {d.TotalMembers:N0}.");
+            if (members && !venueScope.IsRestricted)
+                lines.Add($"TEST gamers: {d.TestMembers:N0} synthetic profiles (kept separate from LIVE members).");
             if (memberships) lines.Add($"Memberships: {d.ActiveMembers:N0} active; {d.ExpiringMembers:N0} expiring within 30 days; {d.ExpiredMembers:N0} expired.");
             if (finance)
                 lines.Add(d.RevenueByCurrency.Count == 0
