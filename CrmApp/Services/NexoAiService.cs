@@ -21,16 +21,25 @@ public sealed class NexoAiService(
             string.IsNullOrWhiteSpace(configuration["NEXO_AI_BASE_URL"]) &&
             string.IsNullOrWhiteSpace(configuration["OPENAI_BASE_URL"]) &&
             !string.IsNullOrWhiteSpace(configuration["NEON_AI_GATEWAY_BASE_URL"]);
-        var baseUrl = configuration["NEXO_AI_BASE_URL"]
-            ?? configuration["OPENAI_BASE_URL"]
-            ?? configuration["NEON_AI_GATEWAY_BASE_URL"]
+        var baseUrl = new[]
+            {
+                configuration["NEXO_AI_BASE_URL"],
+                configuration["OPENAI_BASE_URL"],
+                configuration["NEON_AI_GATEWAY_BASE_URL"]
+            }.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))
             ?? "https://api.openai.com/v1";
-        var token = configuration["NEXO_AI_API_KEY"]
-            ?? configuration["OPENAI_API_KEY"]
-            ?? configuration["NEON_AI_GATEWAY_TOKEN"];
-        var model = configuration["NEXO_AI_MODEL"]
-            ?? configuration["OPENAI_MODEL"]
-            ?? configuration["NEON_AI_GATEWAY_MODEL"]
+        var token = new[]
+            {
+                configuration["NEXO_AI_API_KEY"],
+                configuration["OPENAI_API_KEY"],
+                configuration["NEON_AI_GATEWAY_TOKEN"]
+            }.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+        var model = new[]
+            {
+                configuration["NEXO_AI_MODEL"],
+                configuration["OPENAI_MODEL"],
+                configuration["NEON_AI_GATEWAY_MODEL"]
+            }.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))
             ?? "gpt-4o-mini";
         if (string.IsNullOrWhiteSpace(token))
             return null;
