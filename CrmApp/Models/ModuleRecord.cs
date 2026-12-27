@@ -77,7 +77,11 @@ public static class ClubModuleCatalog
         new("website-cms", "Website CMS", "Manage website content and publishing status.", CommonStatuses,
         [new() { Name = "Homepage Hero Banner", Description = "Club homepage promotional banner", Status = "Published" }]),
         new("settings", "Settings", "Manage club configuration records.", CommonStatuses,
-        [new() { Name = "Club Operating Hours", Description = "Default operating hours configuration", Status = "Active" }])
+        [new() { Name = "Club Operating Hours", Description = "Default operating hours configuration", Status = "Active" }]),
+        new("draws", "Draw Management", "Manage club draws, schedules, entries and winner records.", CommonStatuses,
+        [new() { Name = "Draw Management", Description = "Create and administer club prize draws. Configure actual draw dates and entries.", Status = "Draft" }]),
+        new("system-monitoring", "System Monitoring", "Review application health, database connectivity and operational incidents.", CommonStatuses,
+        [new() { Name = "Application Health", Description = "System monitoring dashboard. Live health checks are required for operational status.", Status = "Active" }])
     ];
 
     public static ClubModuleDefinition? Find(string? slug) =>
