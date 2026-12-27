@@ -243,7 +243,8 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
             GROUP BY membership_status
             ORDER BY CASE membership_status
                 WHEN 'Active' THEN 1 WHEN 'Expiring Soon' THEN 2 WHEN 'Expired' THEN 3
-                WHEN 'Inactive' THEN 4 WHEN 'Suspended' THEN 5 ELSE 6 END;
+                WHEN 'Inactive' THEN 4 WHEN 'Suspended' THEN 5
+                WHEN 'Self-Excluded' THEN 6 WHEN 'Partial-Excluded' THEN 7 ELSE 8 END;
             """, connection);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         var categories = new List<DashboardCategoryCount>();
