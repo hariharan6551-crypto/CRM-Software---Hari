@@ -30,6 +30,7 @@ var connectionString = PostgresConnectionStringFactory.Create(
     builder.Configuration, builder.Environment.IsProduction());
 var databaseConnection = new NpgsqlConnectionStringBuilder(connectionString);
 var dataSource = NpgsqlDataSource.Create(connectionString);
+var dataProtectionEncryptionKey = builder.Configuration["CLUBNEX_DATA_PROTECTION_KEY"];
 
 builder.Services.AddControllersWithViews(options => options.Filters.AddService<PermissionAuthorizationFilter>());
 builder.Services.AddScoped<AccessControlStore>();
@@ -68,7 +69,7 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddSingleton(dataSource);
 builder.Services.AddDataProtection().SetApplicationName("CLUBNEX");
 builder.Services.Configure<KeyManagementOptions>(options =>
-    options.XmlRepository = new PostgresXmlRepository(dataSource));
+    options.XmlRepository = new PostgresXmlRepository(dataSource, dataProtectionEncryptionKey));
 builder.Services.AddSingleton<ContactStore>();
 builder.Services.AddSingleton<MemberOperationsStore>();
 builder.Services.AddSingleton<EventTicketStore>();
@@ -88,13 +89,12 @@ await using (var startupConnection = await dataSource.OpenConnectionAsync())
         CREATE SCHEMA IF NOT EXISTS clubcrm;
         CREATE TABLE IF NOT EXISTS clubcrm.data_protection_keys
         (
-            friendly_name text PRIMARY KEY,
-            key_xml text NOT NULL,
-            created_at timestamptz NOT NULL DEFAULT now()
+            friendly_name varchar(256) PRIMARY KEY,
+            xml_data text NOT NULL,
+            updated_at timestamptz NOT NULL DEFAULT now()
         );
-        SELECT 1;
         """, startupConnection);
-    await startupCommand.ExecuteScalarAsync();
+    await startupCommand.ExecuteNonQueryAsync();
 }
 app.Logger.LogInformation("PostgreSQL connection verified at startup for {DatabaseName} on {DatabaseHost}.",
     databaseConnection.Database, databaseConnection.Host);
