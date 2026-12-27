@@ -35,7 +35,7 @@ public sealed class MembershipPackageInput
     [Display(Name = "Electronic ticket quota")]
     public int ElectronicTicketQuota { get; set; }
 
-    [Range(typeof(decimal), "0", "1000000")]
+    [Range(typeof(decimal), "0", "99999.999")]
     [Display(Name = "Loyalty points per currency unit")]
     public decimal LoyaltyPointsPerCurrency { get; set; }
 
