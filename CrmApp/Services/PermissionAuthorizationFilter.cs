@@ -119,6 +119,11 @@ public sealed class PermissionAuthorizationFilter(AccessControlStore accessContr
             return ("tickets-events", operation);
         }
 
+        if (controller == "MembershipPackages")
+        {
+            return ("memberships", "manage");
+        }
+
         if (controller == "Modules")
         {
             var module = routeValues.TryGetValue("moduleSlug", out var value) ? value?.ToString() : null;
