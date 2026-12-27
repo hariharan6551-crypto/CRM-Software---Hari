@@ -26,3 +26,5 @@ jobs:
         run: dotnet restore CrmApp/CrmApp.csproj
       - name: Build
         run: dotnet build CrmApp/CrmApp.csproj --configuration Release --no-restore
+      - name: Build Vercel production container
+        run: docker build --file Dockerfile.vercel --tag clubnex:ci .
