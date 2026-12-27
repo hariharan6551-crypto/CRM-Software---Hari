@@ -111,7 +111,7 @@
                 <article class="dashboard-card chart-card">
                     <div class="panel-heading"><h2>Membership Status</h2><span class="chart-kind">Donut chart</span></div>
                     @if (!Model.CanViewMemberships) { <p class="chart-empty">Membership chart is restricted for your account.</p> }
-                    else if (membershipTotal == 0) { <p class="chart-empty">No member records available for this chart.</p> }
+                    else if (membershipTotal == 0) { <p class="chart-empty">No membership records available yet. Add a membership to see its status here.</p> }
                     else
                     {
                         <div class="donut-chart-layout"><div class="dashboard-donut" style="background: @membershipGradient" role="img" aria-label="Membership status breakdown"><span><strong>@membershipTotal.ToString("N0")</strong><small>members</small></span></div>

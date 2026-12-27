@@ -244,14 +244,26 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var command = new NpgsqlCommand("""
-            SELECT membership_status, count(*)
-            FROM clubcrm.members
-            WHERE record_status = 'LIVE'
-            GROUP BY membership_status
-            ORDER BY CASE membership_status
+            SELECT status_category, count(*)
+            FROM (
+                SELECT CASE
+                    WHEN member.membership_status IN ('Suspended', 'Self-Excluded', 'Partial-Excluded', 'Inactive')
+                        THEN member.membership_status
+                    WHEN membership.status = 'Cancelled' THEN 'Cancelled'
+                    WHEN membership.expires_at <= now() OR membership.status = 'Expired' THEN 'Expired'
+                    WHEN membership.expires_at <= now() + interval '30 days' OR membership.status = 'Expiring Soon'
+                        THEN 'Expiring Soon'
+                    ELSE 'Active'
+                END AS status_category
+                FROM clubcrm.memberships AS membership
+                JOIN clubcrm.members AS member ON member.id = membership.member_id
+                WHERE member.record_status = 'LIVE'
+            ) AS live_memberships
+            GROUP BY status_category
+            ORDER BY CASE status_category
                 WHEN 'Active' THEN 1 WHEN 'Expiring Soon' THEN 2 WHEN 'Expired' THEN 3
                 WHEN 'Inactive' THEN 4 WHEN 'Suspended' THEN 5
-                WHEN 'Self-Excluded' THEN 6 WHEN 'Partial-Excluded' THEN 7 ELSE 8 END;
+                WHEN 'Self-Excluded' THEN 6 WHEN 'Partial-Excluded' THEN 7 WHEN 'Cancelled' THEN 8 ELSE 9 END;
             """, connection);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         var categories = new List<DashboardCategoryCount>();
