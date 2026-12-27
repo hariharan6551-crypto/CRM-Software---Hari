@@ -1,0 +1,46 @@
+@model CrmApp.Services.SystemMonitoringSnapshot
+@{
+    ViewData["Title"] = "System Monitoring";
+    var healthy = Model.OverallStatus == "Healthy";
+}
+<div class="module-page">
+    <div class="module-heading">
+        <div>
+            <a asp-controller="Home" asp-action="Index" class="module-back">← Overview</a>
+            <p class="module-kicker">CLUBNEX OPERATIONS</p>
+            <h1>System Monitoring</h1>
+            <p class="text-secondary mb-0">Live application and PostgreSQL health checks from this running instance.</p>
+        </div>
+        <form method="get"><button class="btn btn-primary" type="submit">↻ Refresh checks</button></form>
+    </div>
+    <div class="alert @(healthy ? "alert-success" : Model.OverallStatus == "Degraded" ? "alert-warning" : "alert-danger")" role="status">
+        <strong>System status: @Model.OverallStatus</strong>
+        <span class="ms-2">Last checked @Model.CheckedAt.ToLocalTime().ToString("dd MMM yyyy, hh:mm:ss tt")</span>
+    </div>
+    <div class="row g-3 mb-3">
+        <div class="col-md-3"><div class="module-stat"><span>Environment</span><strong>@Model.Environment</strong></div></div>
+        <div class="col-md-3"><div class="module-stat"><span>Application uptime</span><strong>@Model.Uptime.ToString(@"d.hh:mm:ss")</strong></div></div>
+        <div class="col-md-3"><div class="module-stat"><span>Memory in use</span><strong>@(Model.WorkingSetBytes / 1024d / 1024d).ToString("N0") MB</strong></div></div>
+        <div class="col-md-3"><div class="module-stat"><span>.NET runtime</span><strong>@Model.RuntimeVersion</strong></div></div>
+    </div>
+    <section class="card border-0 shadow-sm">
+        <div class="card-header bg-transparent"><h2 class="h5 mb-0">Service checks</h2></div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th class="ps-3">Component</th><th>Status</th><th>Details</th><th class="text-end pe-3">Response</th></tr></thead>
+                <tbody>
+                @foreach (var check in Model.Checks)
+                {
+                    <tr>
+                        <td class="ps-3 fw-semibold">@check.Name</td>
+                        <td><span class="badge @(check.Status == "Healthy" ? "text-bg-success" : check.Status == "Degraded" ? "text-bg-warning" : "text-bg-danger")">@check.Status</span></td>
+                        <td>@check.Detail</td>
+                        <td class="text-end pe-3">@(check.DurationMs.HasValue ? $"{check.DurationMs.Value} ms" : "—")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <p class="text-secondary small mt-3">Host: @Model.MachineName. Checks run when this page is loaded or refreshed; this page does not yet provide continuous background alerting or historical incident storage.</p>
+</div>
