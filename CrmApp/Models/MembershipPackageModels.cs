@@ -16,9 +16,9 @@ public sealed class MembershipPackageInput
     [Range(typeof(decimal), "0.01", "999999999")]
     public decimal Fee { get; set; }
 
-    [Required, RegularExpression("^[A-Z]{3}$", ErrorMessage = "Use a three-letter ISO currency code such as INR.")]
+    [Required, RegularExpression("^[A-Za-z]{3}$", ErrorMessage = "Enter a valid three-letter ISO currency code.")]
     [Display(Name = "Currency code")]
-    public string CurrencyCode { get; set; } = "INR";
+    public string CurrencyCode { get; set; } = string.Empty;
 
     [Range(1, 3650)]
     [Display(Name = "Duration (days)")]
@@ -45,7 +45,7 @@ public sealed class MembershipPackageInput
 
     [Range(1, 100)]
     [Display(Name = "Maximum bookings per day")]
-    public int MaxBookingsPerDay { get; set; } = 1;
+    public int MaxBookingsPerDay { get; set; }
 }
 
 public sealed record MembershipPackageListItem(
