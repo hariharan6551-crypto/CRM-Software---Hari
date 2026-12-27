@@ -71,10 +71,14 @@ public sealed class NexoAiService(
 
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
             using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-            var content = document.RootElement
-                .GetProperty("choices")[0]
-                .GetProperty("message")
-                .GetProperty("content");
+            if (!document.RootElement.TryGetProperty("choices", out var choices) ||
+                choices.ValueKind != JsonValueKind.Array || choices.GetArrayLength() == 0 ||
+                !choices[0].TryGetProperty("message", out var message) ||
+                !message.TryGetProperty("content", out var content))
+            {
+                logger.LogWarning("NEXO AI Gateway response did not contain choices[0].message.content.");
+                return null;
+            }
 
             if (content.ValueKind == JsonValueKind.String)
             {
