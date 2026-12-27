@@ -84,18 +84,12 @@ builder.Services.AddSingleton<NexoConversationStore>();
 builder.Services.AddHttpClient<NexoAiService>(client => client.Timeout = TimeSpan.FromSeconds(25));
 
 var app = builder.Build();
+// The production crm_app role is intentionally not a schema owner. Schema changes belong
+// to reviewed database migrations; application startup must only verify connectivity.
 await using (var startupConnection = await dataSource.OpenConnectionAsync())
 {
-    await using var startupCommand = new NpgsqlCommand("""
-        CREATE SCHEMA IF NOT EXISTS clubcrm;
-        CREATE TABLE IF NOT EXISTS clubcrm.data_protection_keys
-        (
-            friendly_name varchar(256) PRIMARY KEY,
-            xml_data text NOT NULL,
-            updated_at timestamptz NOT NULL DEFAULT now()
-        );
-        """, startupConnection);
-    await startupCommand.ExecuteNonQueryAsync();
+    await using var startupCommand = new NpgsqlCommand("SELECT 1", startupConnection);
+    await startupCommand.ExecuteScalarAsync();
 }
 app.Logger.LogInformation("PostgreSQL connection verified at startup for {DatabaseName} on {DatabaseHost}.",
     databaseConnection.Database, databaseConnection.Host);
