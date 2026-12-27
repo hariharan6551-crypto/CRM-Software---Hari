@@ -165,10 +165,35 @@ public sealed class ContactStore(NpgsqlDataSource dataSource)
         await using var command = new NpgsqlCommand("""
             SELECT EXISTS (
                 SELECT 1 FROM clubcrm.members
-                WHERE lower(email) = lower(@email) AND (@excluding_id IS NULL OR id <> @excluding_id)
+                WHERE record_status = 'LIVE' AND lower(email) = lower(@email)
+                  AND (@excluding_id IS NULL OR id <> @excluding_id)
             );
             """, connection);
         command.Parameters.AddWithValue("email", email.Trim());
+        command.Parameters.AddWithValue("excluding_id", NpgsqlDbType.Uuid, (object?)excludingId ?? DBNull.Value);
+        return (bool)(await command.ExecuteScalarAsync(cancellationToken) ?? false);
+    }
+
+    public async Task<bool> PhoneExistsAsync(string? phone, Guid? excludingId = null, CancellationToken cancellationToken = default)
+    {
+        var normalizedPhone = string.IsNullOrWhiteSpace(phone)
+            ? string.Empty
+            : new string(phone.Where(char.IsDigit).ToArray());
+        if (normalizedPhone.Length == 0)
+        {
+            return false;
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            SELECT EXISTS (
+                SELECT 1 FROM clubcrm.members
+                WHERE record_status = 'LIVE'
+                  AND regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') = @phone
+                  AND (@excluding_id IS NULL OR id <> @excluding_id)
+            );
+            """, connection);
+        command.Parameters.AddWithValue("phone", normalizedPhone);
         command.Parameters.AddWithValue("excluding_id", NpgsqlDbType.Uuid, (object?)excludingId ?? DBNull.Value);
         return (bool)(await command.ExecuteScalarAsync(cancellationToken) ?? false);
     }
