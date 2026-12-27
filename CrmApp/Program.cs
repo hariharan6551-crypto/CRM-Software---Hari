@@ -5,9 +5,19 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
+// Vercel terminates HTTPS at its edge and forwards the original scheme to the container.
+// Honor the forwarded scheme so secure antiforgery/authentication cookies work behind the proxy.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 var platformPortConfigured = int.TryParse(builder.Configuration["PORT"], out var platformPort) && platformPort is > 0 and <= 65535;
 if (platformPortConfigured)
 {
@@ -75,7 +85,8 @@ await using (var startupConnection = await dataSource.OpenConnectionAsync())
 app.Logger.LogInformation("PostgreSQL connection verified at startup for {DatabaseName} on {DatabaseHost}.",
     databaseConnection.Database, databaseConnection.Host);
 
-// Configure the HTTP request pipeline.
+// Configure the HTTP request pipeline. This must run before HTTPS/HSTS, auth and antiforgery.
+app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
