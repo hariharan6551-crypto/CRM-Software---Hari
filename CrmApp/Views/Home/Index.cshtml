@@ -50,6 +50,14 @@
 
     <header class="overview-heading"><div><h1>Enterprise Overview</h1><p>Welcome back, @User.Identity?.Name! Here’s what’s happening across your Club.</p></div><div class="live-state"><i class="live-dot"></i>PostgreSQL connected<small>Refreshed @Model.LastUpdatedUtc.ToLocalTime().ToString("dd MMM yyyy, h:mm tt")</small></div></header>
 
+    @if (Model.CanViewMembers && Model.TestMembers > 0)
+    {
+        <section class="dashboard-card panel-card mb-3" aria-label="Isolated test data status">
+            <div class="panel-heading"><h2><span class="panel-icon blue">TEST</span>Test data · isolated from live operations</h2><span class="chart-kind">@Model.TestMembers.ToString("N0") test members</span></div>
+            <p class="small text-secondary mb-0">These generated records are stored with record_status = TEST. They are excluded from live member totals, revenue, payments, membership health and operational reports. No real payments or gaming activity are fabricated.</p>
+        </section>
+    }
+
     <div class="dashboard-columns">
         <main class="dashboard-main">
             <section class="kpi-grid" aria-label="Live key performance indicators">
