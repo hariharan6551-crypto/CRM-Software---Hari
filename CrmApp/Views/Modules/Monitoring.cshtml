@@ -20,7 +20,7 @@
     <div class="row g-3 mb-3">
         <div class="col-md-3"><div class="module-stat"><span>Environment</span><strong>@Model.Environment</strong></div></div>
         <div class="col-md-3"><div class="module-stat"><span>Application uptime</span><strong>@Model.Uptime.ToString(@"d.hh:mm:ss")</strong></div></div>
-        <div class="col-md-3"><div class="module-stat"><span>Memory in use</span><strong>@(Model.WorkingSetBytes / 1024d / 1024d).ToString("N0") MB</strong></div></div>
+        <div class="col-md-3"><div class="module-stat"><span>Memory in use</span><strong>@((Model.WorkingSetBytes / 1024d / 1024d).ToString("N0")) MB</strong></div></div>
         <div class="col-md-3"><div class="module-stat"><span>.NET runtime</span><strong>@Model.RuntimeVersion</strong></div></div>
     </div>
     <section class="card border-0 shadow-sm">
