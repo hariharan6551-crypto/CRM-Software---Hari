@@ -17,18 +17,23 @@ public sealed class NexoAiService(
     {
         // Prefer a provider-neutral OpenAI-compatible endpoint. Neon AI Gateway remains
         // supported as a legacy fallback, but is never required by CLUBNEX.
+        var usesLegacyNeonGateway =
+            string.IsNullOrWhiteSpace(configuration["NEXO_AI_BASE_URL"]) &&
+            string.IsNullOrWhiteSpace(configuration["OPENAI_BASE_URL"]) &&
+            !string.IsNullOrWhiteSpace(configuration["NEON_AI_GATEWAY_BASE_URL"]);
         var baseUrl = configuration["NEXO_AI_BASE_URL"]
             ?? configuration["OPENAI_BASE_URL"]
-            ?? configuration["NEON_AI_GATEWAY_BASE_URL"];
+            ?? configuration["NEON_AI_GATEWAY_BASE_URL"]
+            ?? "https://api.openai.com/v1";
         var token = configuration["NEXO_AI_API_KEY"]
             ?? configuration["OPENAI_API_KEY"]
             ?? configuration["NEON_AI_GATEWAY_TOKEN"];
         var model = configuration["NEXO_AI_MODEL"]
             ?? configuration["OPENAI_MODEL"]
-            ?? configuration["NEON_AI_GATEWAY_MODEL"];
-        if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(model))
+            ?? configuration["NEON_AI_GATEWAY_MODEL"]
+            ?? "gpt-4o-mini";
+        if (string.IsNullOrWhiteSpace(token))
             return null;
-        baseUrl = string.IsNullOrWhiteSpace(baseUrl) ? "https://api.openai.com/v1" : baseUrl;
 
         var messages = new List<object>
         {
@@ -57,9 +62,10 @@ public sealed class NexoAiService(
             content = $"Authorized live CRM context (source: PostgreSQL; do not exceed this scope):\n{authorizedCrmContext}\n\nUser question: {question}"
         });
 
+        var chatCompletionsPath = usesLegacyNeonGateway ? "/v1/chat/completions" : "/chat/completions";
         using var request = new HttpRequestMessage(
             HttpMethod.Post,
-            $"{baseUrl.TrimEnd('/')}/chat/completions");
+            $"{baseUrl.TrimEnd('/')}{chatCompletionsPath}");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Content = JsonContent.Create(new
         {
