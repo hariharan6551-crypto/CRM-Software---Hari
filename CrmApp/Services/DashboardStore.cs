@@ -341,7 +341,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
         await using var command = new NpgsqlCommand("""
             SELECT id, name, description, status, venue, scheduled_at, amount, created_at
             FROM clubcrm.club_module_records
-            WHERE module_slug = 'tickets-events' AND scheduled_at >= now()
+            WHERE module_slug = 'tickets-events' AND scheduled_at >= now() AND name NOT LIKE 'TEST %'
               AND (@venue_restricted = false OR venue = ANY(@allowed_venues))
             ORDER BY scheduled_at
             LIMIT 5;
