@@ -54,7 +54,7 @@ if (assistantForm && assistantHistory && assistantStatus) {
 
             addMessage("assistant-response", result.reply);
             if (conversationInput && result.conversationId) conversationInput.value = result.conversationId;
-            assistantStatus.textContent = result.aiEnabled ? "NEXO AI · Neon AI Gateway · conversation saved" : "Secure PostgreSQL fallback · AI temporarily unavailable";
+            assistantStatus.textContent = result.aiEnabled ? "NEXO AI · AI provider connected · conversation saved" : "Secure PostgreSQL fallback · AI temporarily unavailable";
         } catch (error) {
             const message = error instanceof Error ? error.message : "Assistant request failed.";
             addMessage("assistant-error-message", message);
