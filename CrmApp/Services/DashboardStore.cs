@@ -32,17 +32,17 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
                      JOIN clubcrm.members AS member ON member.id = membership.member_id AND member.record_status = 'LIVE'
                      WHERE membership.status IN ('Active', 'Expiring Soon')
                        AND membership.expires_at > now() + interval '30 days'
-                       AND member.membership_status NOT IN ('Inactive', 'Suspended')) ELSE 0 END,
+                       AND member.membership_status NOT IN ('Inactive', 'Suspended', 'Self-Excluded', 'Partial-Excluded')) ELSE 0 END,
                     CASE WHEN @can_view_memberships THEN (SELECT count(*) FROM clubcrm.memberships AS membership
                      JOIN clubcrm.members AS member ON member.id = membership.member_id AND member.record_status = 'LIVE'
                      WHERE membership.status IN ('Active', 'Expiring Soon')
                        AND membership.expires_at > now()
                        AND membership.expires_at <= now() + interval '30 days'
-                       AND member.membership_status NOT IN ('Inactive', 'Suspended')) ELSE 0 END,
+                       AND member.membership_status NOT IN ('Inactive', 'Suspended', 'Self-Excluded', 'Partial-Excluded')) ELSE 0 END,
                     CASE WHEN @can_view_memberships THEN (SELECT count(*) FROM clubcrm.memberships AS membership
                      JOIN clubcrm.members AS member ON member.id = membership.member_id AND member.record_status = 'LIVE'
                      WHERE (membership.status = 'Expired' OR membership.expires_at <= now())
-                       AND member.membership_status NOT IN ('Inactive', 'Suspended')) ELSE 0 END,
+                       AND member.membership_status NOT IN ('Inactive', 'Suspended', 'Self-Excluded', 'Partial-Excluded')) ELSE 0 END,
                     CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_activities AS activity
                      LEFT JOIN clubcrm.gaming_machines AS station ON station.id = activity.machine_id
                      WHERE activity.started_at >= date_trunc('day', now())
