@@ -21,6 +21,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
         long machinesInUse;
         long machinesMaintenance;
         long machinesOffline;
+        long testMembers;
 
         await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
         {
@@ -55,7 +56,8 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
                     CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'Maintenance'
                        AND (@venue_restricted = false OR station.venue = ANY(@allowed_venues))) ELSE 0 END,
                     CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'Offline'
-                       AND (@venue_restricted = false OR station.venue = ANY(@allowed_venues))) ELSE 0 END;
+                       AND (@venue_restricted = false OR station.venue = ANY(@allowed_venues))) ELSE 0 END,
+                    CASE WHEN @can_view_members THEN (SELECT count(*) FROM clubcrm.members WHERE record_status = 'TEST') ELSE 0 END;
                 """, connection);
             command.Parameters.AddWithValue("can_view_members", canViewMembers && !(venueScope?.IsRestricted ?? false));
             command.Parameters.AddWithValue("can_view_memberships", canViewMemberships && !(venueScope?.IsRestricted ?? false));
@@ -80,6 +82,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
             machinesInUse = reader.GetInt64(7);
             machinesMaintenance = reader.GetInt64(8);
             machinesOffline = reader.GetInt64(9);
+            testMembers = reader.GetInt64(10);
         }
 
         var canViewScopedMembers = canViewMembers && !(venueScope?.IsRestricted ?? false);
@@ -118,6 +121,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
         return new DashboardViewModel
         {
             TotalMembers = canViewScopedMembers ? totalMembers : 0,
+            TestMembers = canViewMembers ? testMembers : 0,
             ActiveMembers = canViewScopedMemberships ? activeMembers : 0,
             ExpiringMembers = canViewScopedMemberships ? expiringMembers : 0,
             ExpiredMembers = canViewScopedMemberships ? expiredMembers : 0,
