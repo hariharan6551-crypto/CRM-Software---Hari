@@ -60,3 +60,9 @@ BEGIN
     END LOOP;
 END;
 $$;
+
+-- The application role reads only the monotonic version. Trigger writes run as the
+-- migration owner so crm_app does not receive direct INSERT or sequence privileges.
+ALTER FUNCTION clubcrm.capture_change_feed() SECURITY DEFINER;
+ALTER FUNCTION clubcrm.capture_change_feed() SET search_path = pg_catalog, clubcrm;
+GRANT SELECT ON TABLE clubcrm.change_feed TO crm_app;
