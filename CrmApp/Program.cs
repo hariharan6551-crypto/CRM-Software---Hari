@@ -77,6 +77,7 @@ builder.Services.AddSingleton<GamingOperationsStore>();
 builder.Services.AddSingleton<SupportTicketStore>();
 builder.Services.AddSingleton<VenueAccessStore>();
 builder.Services.AddSingleton<ModuleRecordStore>();
+builder.Services.AddSingleton<MembershipPackageStore>();
 builder.Services.AddSingleton<GamerStore>();
 builder.Services.AddSingleton<DashboardStore>();
 builder.Services.AddSingleton<NexoConversationStore>();
