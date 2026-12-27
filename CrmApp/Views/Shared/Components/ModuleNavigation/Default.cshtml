@@ -54,6 +54,14 @@
 		<a class="sidebar-link @(active ? "active" : "")" asp-controller="Contacts" asp-action="Index" title="@module.Title"><span class="sidebar-icon">@Html.Raw(icon)</span>@module.Title</a>
 			<a class="sidebar-link @(currentController == "Gamers" ? "active" : "")" asp-controller="Gamers" asp-action="Index" title="TEST Gamers"><span class="sidebar-icon">@Html.Raw(testGamersIcon)</span>TEST Gamers</a>
 	}
+	else if (module.Slug == "memberships")
+	{
+		<a class="sidebar-link @(currentController == "Modules" && currentModule == "memberships" ? "active" : "")" asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="@module.Slug" title="@module.Title"><span class="sidebar-icon">@Html.Raw(icon)</span>@module.Title</a>
+		@if (User.IsInRole("Super Administrator") || User.IsInRole("Administrator"))
+		{
+			<a class="sidebar-link @(currentController == "MembershipPackages" ? "active" : "")" asp-controller="MembershipPackages" asp-action="Index" title="Membership Packages"><span class="sidebar-icon">@Html.Raw(icon)</span>Membership Packages</a>
+		}
+	}
 	else if (module.Slug == "users-access")
 	{
 		<a class="sidebar-link @(active ? "active" : "")" asp-controller="Access" asp-action="Index" title="@module.Title"><span class="sidebar-icon">@Html.Raw(icon)</span>@module.Title</a>
