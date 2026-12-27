@@ -48,7 +48,9 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
                      WHERE activity.started_at >= date_trunc('day', now())
                        AND (@venue_restricted = false OR station.venue = ANY(@allowed_venues))) ELSE 0 END,
                     CASE WHEN @can_view_rewards THEN (SELECT COALESCE(sum(points_change), 0)
-                     FROM clubcrm.loyalty_transactions WHERE points_change > 0) ELSE 0 END,
+                     FROM clubcrm.loyalty_transactions AS loyalty
+                     JOIN clubcrm.members AS member ON member.id = loyalty.member_id AND member.record_status = 'LIVE'
+                     WHERE loyalty.points_change > 0) ELSE 0 END,
                     CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'Online'
                        AND (@venue_restricted = false OR station.venue = ANY(@allowed_venues))) ELSE 0 END,
                     CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'In Use'
@@ -165,6 +167,8 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
                    ELSE NULL END
             FROM clubcrm.venues AS venue
             LEFT JOIN clubcrm.venue_entries AS entry ON entry.venue_id = venue.id
+              AND (entry.member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = entry.member_id AND member.record_status = 'LIVE'))
+              AND (entry.host_member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members host WHERE host.id = entry.host_member_id AND host.record_status = 'LIVE'))
             WHERE venue.is_active AND (@restricted = false OR venue.name = ANY(@allowed_venues))
             GROUP BY venue.id, venue.name, venue.max_capacity
             ORDER BY venue.name;
@@ -191,6 +195,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
               ON payment.created_at >= days.day
              AND payment.created_at < days.day + interval '1 day'
              AND payment.status = 'Completed'
+             AND (payment.member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = payment.member_id AND member.record_status = 'LIVE'))
             GROUP BY days.day
             ORDER BY days.day;
             """, connection);
@@ -214,6 +219,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
             LEFT JOIN clubcrm.gaming_activities AS activity
               ON activity.started_at >= days.day
              AND activity.started_at < days.day + interval '1 day'
+             AND (activity.member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = activity.member_id AND member.record_status = 'LIVE'))
              AND (@venue_restricted = false OR EXISTS (
                  SELECT 1 FROM clubcrm.gaming_machines AS station
                  WHERE station.id = activity.machine_id AND station.venue = ANY(@allowed_venues)))
@@ -266,6 +272,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
             FROM clubcrm.payment_transactions
             WHERE status = 'Completed' AND currency_code IS NOT NULL
               AND created_at >= date_trunc('month', now())
+              AND (member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = payment_transactions.member_id AND member.record_status = 'LIVE'))
             GROUP BY currency_code
             ORDER BY currency_code;
             """, connection);
@@ -280,7 +287,8 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
         await using var missingCurrencyCommand = new NpgsqlCommand("""
             SELECT count(*) FROM clubcrm.payment_transactions
             WHERE status = 'Completed' AND currency_code IS NULL
-              AND created_at >= date_trunc('month', now());
+              AND created_at >= date_trunc('month', now())
+              AND (member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = payment_transactions.member_id AND member.record_status = 'LIVE'));
             """, connection);
         var missingCurrency = (long)(await missingCurrencyCommand.ExecuteScalarAsync(cancellationToken) ?? 0L);
         return (revenue, missingCurrency);
@@ -294,6 +302,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
                    p.amount, p.currency_code, p.status
             FROM clubcrm.payment_transactions p
             LEFT JOIN clubcrm.members m ON m.id = p.member_id AND m.record_status = 'LIVE'
+            WHERE p.member_id IS NULL OR m.id IS NOT NULL
             ORDER BY p.created_at DESC
             LIMIT 8;
             """, connection);
