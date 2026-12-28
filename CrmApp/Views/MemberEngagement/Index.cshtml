@@ -1,0 +1,36 @@
+@model MemberEngagementPageViewModel
+@{
+    ViewData["Title"]="Member Engagement";
+}
+<div class="module-page">
+ <div class="module-heading"><div><a asp-controller="Home" asp-action="Index" class="module-back">← Overview</a><p class="module-kicker">CLUBNEX MEMBER RELATIONSHIPS</p><h1>Member Engagement</h1><p class="text-secondary mb-0">Call history, member follow-ups and upcoming birthdays for verified LIVE members.</p></div></div>
+ @if(ViewBag.Success is string success){<div class="alert alert-success">@success</div>}
+ @if(ViewBag.Error is string error){<div class="alert alert-danger">@error</div>}
+ <div class="row g-3 mb-4">
+  <div class="col-md-4"><div class="module-stat"><span>Pending follow-ups</span><strong>@Model.FollowUps.Count</strong></div></div>
+  <div class="col-md-4"><div class="module-stat"><span>Birthdays in next 30 days</span><strong>@Model.Birthdays.Count</strong></div></div>
+  <div class="col-md-4"><div class="module-stat"><span>Recent interactions</span><strong>@Model.Interactions.Count</strong></div></div>
+ </div>
+ <section class="card border-0 shadow-sm mb-4"><div class="card-body">
+  <h2 class="h5 mb-3">Log member interaction</h2>
+  <form asp-action="LogInteraction" method="post" class="row g-3">@Html.AntiForgeryToken()
+   <div class="col-md-5"><label class="form-label">Member</label><select class="form-select" name="MemberId" required><option value="">Select LIVE member</option>@foreach(var m in Model.Members){<option value="@m.Id">@m.Name (@m.MemberNumber)</option>}</select></div>
+   <div class="col-md-3"><label class="form-label">Interaction type</label><select class="form-select" name="InteractionType"><option>Call</option><option>WhatsApp</option><option>Email</option><option>SMS</option><option>Visit</option><option>Note</option></select></div>
+   <div class="col-md-4"><label class="form-label">Follow-up date/time (optional)</label><input class="form-control" type="datetime-local" name="FollowUpAt"/></div>
+   <div class="col-12"><label class="form-label">Subject</label><input class="form-control" name="Subject" maxlength="160" required placeholder="e.g. Membership renewal discussion"/></div>
+   <div class="col-12"><label class="form-label">Notes</label><textarea class="form-control" name="Notes" rows="2" maxlength="3000"></textarea></div>
+   <div class="col-12"><button class="btn btn-primary" type="submit" disabled="@(Model.Members.Count==0)">Save interaction</button></div>
+  </form>
+ </div></section>
+ <div class="row g-4 mb-4">
+  <div class="col-xl-6"><section class="card border-0 shadow-sm h-100"><div class="card-body"><h2 class="h5">Upcoming member birthdays</h2>
+   @if(Model.Birthdays.Count==0){<p class="text-secondary mb-0">No member birthdays in the next 30 days.</p>}else{<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Member</th><th>Birthday</th><th>In</th></tr></thead><tbody>@foreach(var b in Model.Birthdays){<tr><td>@b.MemberName <small class="text-secondary d-block">@b.MemberNumber</small></td><td>@b.NextBirthday.ToString("dd MMM")</td><td>@(b.DaysUntil==0?"Today":$"{b.DaysUntil} days")</td></tr>}</tbody></table></div>}
+  </div></section></div>
+  <div class="col-xl-6"><section class="card border-0 shadow-sm h-100"><div class="card-body"><h2 class="h5">Follow-up reminders</h2>
+   @if(Model.FollowUps.Count==0){<p class="text-secondary mb-0">No pending follow-ups.</p>}else{<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Member / subject</th><th>Due</th><th>Action</th></tr></thead><tbody>@foreach(var f in Model.FollowUps){<tr><td><strong>@f.MemberName</strong><small class="text-secondary d-block">@f.Subject</small></td><td>@f.FollowUpAt.ToLocalTime().ToString("dd MMM, h:mm tt")</td><td><form asp-action="UpdateFollowUp" method="post" class="d-flex gap-1">@Html.AntiForgeryToken()<input type="hidden" name="Id" value="@f.Id"/><button class="btn btn-sm btn-outline-success" name="Status" value="Completed">Done</button><button class="btn btn-sm btn-outline-secondary" name="Status" value="Cancelled">Cancel</button></form></td></tr>}</tbody></table></div>}
+  </div></section></div>
+ </div>
+ <section class="card border-0 shadow-sm"><div class="card-body"><h2 class="h5">Recent member interaction history</h2>
+ @if(Model.Interactions.Count==0){<p class="text-secondary mb-0">No member interactions recorded yet.</p>}else{<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Member</th><th>Type</th><th>Subject / notes</th><th>Staff</th><th>Occurred</th><th>Follow-up</th></tr></thead><tbody>@foreach(var i in Model.Interactions){<tr><td><strong>@i.MemberName</strong><small class="text-secondary d-block">@i.MemberNumber</small></td><td>@i.Type</td><td>@i.Subject<small class="text-secondary d-block">@i.Notes</small></td><td>@i.StaffName</td><td>@i.OccurredAt.ToLocalTime().ToString("dd MMM yyyy, h:mm tt")</td><td>@(i.FollowUpAt?.ToLocalTime().ToString("dd MMM, h:mm tt") ?? "—") <small class="text-secondary d-block">@i.FollowUpStatus</small></td></tr>}</tbody></table></div>}
+ </div></section>
+</div>

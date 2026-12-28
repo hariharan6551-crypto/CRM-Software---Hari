@@ -11,8 +11,6 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
-// Vercel terminates HTTPS at its edge and forwards the original scheme to the container.
-// Honor the forwarded scheme so secure antiforgery/authentication cookies work behind the proxy.
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -21,16 +19,13 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.KnownProxies.Clear();
 });
 var platformPortConfigured = int.TryParse(builder.Configuration["PORT"], out var platformPort) && platformPort is > 0 and <= 65535;
-if (platformPortConfigured)
-{
-    builder.WebHost.UseUrls($"http://0.0.0.0:{platformPort}");
-}
+if (platformPortConfigured) builder.WebHost.UseUrls($"http://0.0.0.0:{platformPort}");
 
-var connectionString = PostgresConnectionStringFactory.Create(
-    builder.Configuration, builder.Environment.IsProduction());
+var connectionString = PostgresConnectionStringFactory.Create(builder.Configuration, builder.Environment.IsProduction());
 var databaseConnection = new NpgsqlConnectionStringBuilder(connectionString);
 var dataSource = NpgsqlDataSource.Create(connectionString);
 var dataProtectionEncryptionKey = builder.Configuration["CLUBNEX_DATA_PROTECTION_KEY"];
+var dataProtectionTable = builder.Configuration["CLUBNEX_DATA_PROTECTION_TABLE"];
 
 builder.Services.AddControllersWithViews(options => options.Filters.AddService<PermissionAuthorizationFilter>());
 builder.Services.AddScoped<AccessControlStore>();
@@ -53,8 +48,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.SlidingExpiration = false;
     });
-builder.Services.AddAuthorization(options =>
-    options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+builder.Services.AddAuthorization(options => options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -69,7 +63,7 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddSingleton(dataSource);
 builder.Services.AddDataProtection().SetApplicationName("CLUBNEX");
 builder.Services.Configure<KeyManagementOptions>(options =>
-    options.XmlRepository = new PostgresXmlRepository(dataSource, dataProtectionEncryptionKey));
+    options.XmlRepository = new PostgresXmlRepository(dataSource, dataProtectionEncryptionKey, dataProtectionTable));
 builder.Services.AddSingleton<ContactStore>();
 builder.Services.AddSingleton<MemberOperationsStore>();
 builder.Services.AddSingleton<EventTicketStore>();
@@ -82,11 +76,16 @@ builder.Services.AddSingleton<MembershipPackageStore>();
 builder.Services.AddSingleton<GamerStore>();
 builder.Services.AddSingleton<DashboardStore>();
 builder.Services.AddSingleton<NexoConversationStore>();
+builder.Services.AddSingleton<WorkforceStore>();
+builder.Services.AddSingleton<MemberEngagementStore>();
+builder.Services.AddSingleton<InventoryStore>();
+builder.Services.AddSingleton<CampaignStore>();
+builder.Services.AddSingleton<PosStore>();
+builder.Services.AddSingleton<ProcurementStore>();
+builder.Services.AddSingleton<FinanceStore>();
 builder.Services.AddHttpClient<NexoAiService>(client => client.Timeout = TimeSpan.FromSeconds(25));
 
 var app = builder.Build();
-// The production crm_app role is intentionally not a schema owner. Schema changes belong
-// to reviewed database migrations; application startup must only verify connectivity.
 await using (var startupConnection = await dataSource.OpenConnectionAsync())
 {
     await using var startupCommand = new NpgsqlCommand("SELECT 1", startupConnection);
@@ -95,19 +94,13 @@ await using (var startupConnection = await dataSource.OpenConnectionAsync())
 app.Logger.LogInformation("PostgreSQL connection verified at startup for {DatabaseName} on {DatabaseHost}.",
     databaseConnection.Database, databaseConnection.Host);
 
-// Configure the HTTP request pipeline. This must run before HTTPS/HSTS, auth and antiforgery.
 app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
-
-if (!platformPortConfigured)
-{
-    app.UseHttpsRedirection();
-}
-
+if (!platformPortConfigured) app.UseHttpsRedirection();
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
@@ -120,9 +113,5 @@ app.MapGet("/health/ready", async (NpgsqlDataSource database, CancellationToken 
     await command.ExecuteScalarAsync(cancellationToken);
     return Results.Ok(new { status = "ready", database = "connected", aiConfigured = !string.IsNullOrWhiteSpace(app.Configuration["NEXO_AI_API_KEY"]) || !string.IsNullOrWhiteSpace(app.Configuration["OPENAI_API_KEY"]) || !string.IsNullOrWhiteSpace(app.Configuration["NEON_AI_GATEWAY_TOKEN"]) });
 }).AllowAnonymous();
-app.MapControllerRoute(
-    name: "default",
-    pattern: "{controller=Home}/{action=Index}/{id?}")
-    .WithStaticAssets();
-
+app.MapControllerRoute(name: "default", pattern: "{controller=Home}/{action=Index}/{id?}").WithStaticAssets();
 app.Run();

@@ -1,0 +1,129 @@
+@model WorkforcePageViewModel
+@{
+    ViewData["Title"] = "Workforce & Staff Operations";
+}
+<div class="module-page">
+    <div class="module-heading">
+        <div>
+            <a asp-controller="Home" asp-action="Index" class="module-back">← Overview</a>
+            <p class="module-kicker">CLUBNEX VENUE OPERATIONS</p>
+            <h1>Workforce & Staff Operations</h1>
+            <p class="text-secondary mb-0">Staff attendance, venue shift rosters and operational task assignments.</p>
+        </div>
+    </div>
+
+    @if (ViewBag.Success is string success) { <div class="alert alert-success">@success</div> }
+    @if (ViewBag.Error is string error) { <div class="alert alert-danger">@error</div> }
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3"><div class="module-stat"><span>Staff currently on site</span><strong>@Model.StaffOnSite</strong></div></div>
+        <div class="col-md-3"><div class="module-stat"><span>Open staff tasks</span><strong>@Model.OpenTasks</strong></div></div>
+        <div class="col-md-3"><div class="module-stat"><span>Overdue tasks</span><strong>@Model.OverdueTasks</strong></div></div>
+        <div class="col-md-3"><div class="module-stat"><span>Upcoming shifts</span><strong>@Model.Shifts.Count</strong></div></div>
+    </div>
+
+    <section class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <h2 class="h5">My attendance</h2>
+            <p class="text-secondary">Record your own arrival and departure at a venue. All timestamps are stored by the server.</p>
+            @if (!Model.IsCheckedIn)
+            {
+                <form asp-action="CheckIn" method="post" class="d-flex flex-wrap gap-2 align-items-end">
+                    @Html.AntiForgeryToken()
+                    <div style="min-width:240px">
+                        <label class="form-label" for="venueId">Venue</label>
+                        <select class="form-select" name="venueId" id="venueId" required>
+                            <option value="">Select venue</option>
+                            @foreach (var venue in Model.Venues) { <option value="@venue.Id">@venue.Name</option> }
+                        </select>
+                    </div>
+                    <button class="btn btn-primary" type="submit" disabled="@(Model.Venues.Count == 0)">Check in</button>
+                </form>
+            }
+            else
+            {
+                <form asp-action="CheckOut" method="post">
+                    @Html.AntiForgeryToken()
+                    <button class="btn btn-outline-danger" type="submit">Check out</button>
+                </form>
+            }
+        </div>
+    </section>
+
+    <div class="row g-4 mb-4">
+        <div class="col-xl-6">
+            <section class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h2 class="h5 mb-3">Schedule a staff shift</h2>
+                    <form asp-action="CreateShift" method="post" class="row g-2">
+                        @Html.AntiForgeryToken()
+                        <div class="col-md-6"><label class="form-label">Venue</label><select class="form-select" name="VenueId" required><option value="">Select venue</option>@foreach(var v in Model.Venues){<option value="@v.Id">@v.Name</option>}</select></div>
+                        <div class="col-md-6"><label class="form-label">Staff member</label><select class="form-select" name="StaffUserId" required><option value="">Select staff</option>@foreach(var s in Model.Staff){<option value="@s.Id">@s.Name</option>}</select></div>
+                        <div class="col-12"><label class="form-label">Role / duty</label><input class="form-control" name="RoleTitle" maxlength="100" placeholder="e.g. Gaming floor operator" required /></div>
+                        <div class="col-md-6"><label class="form-label">Starts</label><input class="form-control" type="datetime-local" name="StartsAt" required /></div>
+                        <div class="col-md-6"><label class="form-label">Ends</label><input class="form-control" type="datetime-local" name="EndsAt" required /></div>
+                        <div class="col-12"><label class="form-label">Notes</label><input class="form-control" name="Notes" maxlength="500" /></div>
+                        <div class="col-12"><button class="btn btn-primary" type="submit" disabled="@(Model.Venues.Count == 0 || Model.Staff.Count == 0)">Schedule shift</button></div>
+                    </form>
+                </div>
+            </section>
+        </div>
+        <div class="col-xl-6">
+            <section class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h2 class="h5 mb-3">Assign an operational task</h2>
+                    <form asp-action="CreateTask" method="post" class="row g-2">
+                        @Html.AntiForgeryToken()
+                        <div class="col-md-6"><label class="form-label">Venue</label><select class="form-select" name="VenueId" required><option value="">Select venue</option>@foreach(var v in Model.Venues){<option value="@v.Id">@v.Name</option>}</select></div>
+                        <div class="col-md-6"><label class="form-label">Assign to</label><select class="form-select" name="AssignedToUserId" required><option value="">Select staff</option>@foreach(var s in Model.Staff){<option value="@s.Id">@s.Name</option>}</select></div>
+                        <div class="col-12"><label class="form-label">Task</label><input class="form-control" name="Title" maxlength="160" placeholder="e.g. Inspect gaming stations before opening" required /></div>
+                        <div class="col-md-6"><label class="form-label">Priority</label><select class="form-select" name="Priority"><option>Normal</option><option>Low</option><option>High</option><option>Urgent</option></select></div>
+                        <div class="col-md-6"><label class="form-label">Due date</label><input class="form-control" type="datetime-local" name="DueAt" /></div>
+                        <div class="col-12"><label class="form-label">Instructions</label><textarea class="form-control" name="Description" rows="2" maxlength="2000"></textarea></div>
+                        <div class="col-12"><button class="btn btn-primary" type="submit" disabled="@(Model.Venues.Count == 0 || Model.Staff.Count == 0)">Assign task</button></div>
+                    </form>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <section class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <h2 class="h5">Today's attendance</h2>
+            @if (Model.Attendance.Count == 0) { <p class="text-secondary mb-0">No attendance records for today.</p> }
+            else {
+                <div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Staff</th><th>Venue</th><th>Check in</th><th>Check out</th><th>Status</th></tr></thead><tbody>
+                @foreach(var a in Model.Attendance){<tr><td>@a.StaffName</td><td>@a.Venue</td><td>@a.CheckInAt.ToLocalTime().ToString("dd MMM yyyy, h:mm tt")</td><td>@(a.CheckOutAt?.ToLocalTime().ToString("dd MMM yyyy, h:mm tt") ?? "—")</td><td><span class="module-status">@(a.CheckOutAt is null ? "On site" : "Completed")</span></td></tr>}
+                </tbody></table></div>
+            }
+        </div>
+    </section>
+
+    <section class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <h2 class="h5">Upcoming shifts</h2>
+            @if(Model.Shifts.Count==0){<p class="text-secondary mb-0">No upcoming shifts scheduled.</p>}
+            else {<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Staff</th><th>Venue</th><th>Duty</th><th>Start</th><th>End</th><th>Status</th></tr></thead><tbody>
+            @foreach(var s in Model.Shifts){<tr><td>@s.StaffName</td><td>@s.Venue</td><td>@s.RoleTitle</td><td>@s.StartsAt.ToLocalTime().ToString("dd MMM, h:mm tt")</td><td>@s.EndsAt.ToLocalTime().ToString("dd MMM, h:mm tt")</td><td>@s.Status</td></tr>}
+            </tbody></table></div>}
+        </div>
+    </section>
+
+    <section class="card border-0 shadow-sm">
+        <div class="card-body">
+            <h2 class="h5">Staff task board</h2>
+            @if(Model.Tasks.Count==0){<p class="text-secondary mb-0">No staff tasks have been assigned.</p>}
+            else {<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Task</th><th>Assigned to</th><th>Venue</th><th>Priority</th><th>Due</th><th>Status</th><th>Update</th></tr></thead><tbody>
+            @foreach(var t in Model.Tasks){<tr><td class="fw-semibold">@t.Title</td><td>@t.AssignedTo</td><td>@t.Venue</td><td>@t.Priority</td><td>@(t.DueAt?.ToLocalTime().ToString("dd MMM, h:mm tt") ?? "—")</td><td>@t.Status</td><td><form asp-action="UpdateTask" method="post" class="d-flex gap-1">@Html.AntiForgeryToken()<input type="hidden" name="Id" value="@t.Id"/><select class="form-select form-select-sm" name="Status">@foreach(var status in new[]{"Open","In Progress","Blocked","Completed","Cancelled"}){<option selected="@(t.Status==status)" value="@status">@status</option>}</select><button class="btn btn-sm btn-outline-primary" type="submit">Save</button></form></td></tr>}
+            </tbody></table></div>}
+        </div>
+    </section>
+    <section class="card border-0 shadow-sm mt-4">
+        <div class="card-body">
+            <h2 class="h5">Staff performance snapshot · last 30 days</h2>
+            <p class="text-secondary small">Objective operational measures only: attendance, logged hours, completed tasks and overdue tasks.</p>
+            @if(Model.Performance.Count==0){<p class="text-secondary mb-0">No workforce activity recorded in the last 30 days.</p>}
+            else{<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Staff member</th><th>Shifts</th><th>Hours logged</th><th>Tasks completed</th><th>Overdue tasks</th></tr></thead><tbody>@foreach(var p in Model.Performance){<tr><td>@p.StaffName</td><td>@p.Shifts</td><td>@p.HoursLogged.ToString("N1")</td><td>@p.TasksCompleted</td><td>@p.OverdueTasks</td></tr>}</tbody></table></div>}
+        </div>
+    </section>
+</div>
