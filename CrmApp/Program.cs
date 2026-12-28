@@ -80,6 +80,7 @@ builder.Services.AddSingleton<MemberEngagementStore>();
 builder.Services.AddSingleton<InventoryStore>();
 builder.Services.AddSingleton<CampaignStore>();
 builder.Services.AddSingleton<PosStore>();
+builder.Services.AddSingleton<ProcurementStore>();
 builder.Services.AddHttpClient<NexoAiService>(client => client.Timeout = TimeSpan.FromSeconds(25));
 
 var app = builder.Build();
