@@ -115,20 +115,44 @@ public sealed class PosStore(NpgsqlDataSource dataSource)
   await tx.CommitAsync(ct);return orderId;
  }
 
+
+ public async Task RefundAsync(PosRefundInput input,Guid actor,VenueAccessScope scope,CancellationToken ct)
+ {
+  await using var connection=await dataSource.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+  Guid orderId;string orderNumber,method,currency;decimal amount;Guid? memberId;
+  await using(var order=new NpgsqlCommand("SELECT o.id,o.order_number,o.payment_method,o.currency_code,o.total_amount,o.member_id,o.status FROM clubcrm.pos_orders o JOIN clubcrm.venues v ON v.id=o.venue_id WHERE o.id=@id AND (NOT @restricted OR v.name=ANY(@venues)) FOR UPDATE OF o",connection,tx))
+  {order.Parameters.AddWithValue("id",input.OrderId);AddScope(order,scope);await using var rd=await order.ExecuteReaderAsync(ct);if(!await rd.ReadAsync(ct))throw new InvalidOperationException("POS order not found in your venue access.");orderId=rd.GetGuid(0);orderNumber=rd.GetString(1);method=rd.GetString(2);currency=rd.GetString(3);amount=rd.GetDecimal(4);memberId=rd.IsDBNull(5)?null:rd.GetGuid(5);if(rd.GetString(6)!="Paid")throw new InvalidOperationException("Only paid POS orders can be refunded.");}
+  await using(var check=new NpgsqlCommand("SELECT count(*) FROM clubcrm.pos_order_items WHERE order_id=@id",connection,tx)){check.Parameters.AddWithValue("id",orderId);if(Convert.ToInt64(await check.ExecuteScalarAsync(ct))==0)throw new InvalidOperationException("The POS order has no refundable items.");}
+  if(input.RestockItems)
+  {
+   await using(var stock=new NpgsqlCommand("UPDATE clubcrm.inventory_items i SET quantity_on_hand=i.quantity_on_hand+line.quantity,updated_at=now() FROM (SELECT item_id,sum(quantity) AS quantity FROM clubcrm.pos_order_items WHERE order_id=@id GROUP BY item_id) line WHERE i.id=line.item_id",connection,tx)){stock.Parameters.AddWithValue("id",orderId);await stock.ExecuteNonQueryAsync(ct);}
+   await using(var ledger=new NpgsqlCommand("INSERT INTO clubcrm.inventory_movements(item_id,movement_type,quantity_change,reason,reference,created_by_user_id) SELECT item_id,'StockIn',quantity,'POS refund restock',@reference,@actor FROM (SELECT item_id,sum(quantity) AS quantity FROM clubcrm.pos_order_items WHERE order_id=@id GROUP BY item_id) lines",connection,tx)){ledger.Parameters.AddWithValue("id",orderId);ledger.Parameters.AddWithValue("reference","REF-"+orderNumber);ledger.Parameters.AddWithValue("actor",actor);await ledger.ExecuteNonQueryAsync(ct);}
+  }
+  await using(var refund=new NpgsqlCommand("INSERT INTO clubcrm.pos_refunds(order_id,amount,reason,restock_items,recorded_by_user_id) VALUES(@id,@amount,@reason,@restock,@actor)",connection,tx)){refund.Parameters.AddWithValue("id",orderId);refund.Parameters.AddWithValue("amount",amount);refund.Parameters.AddWithValue("reason",input.Reason.Trim());refund.Parameters.AddWithValue("restock",input.RestockItems);refund.Parameters.AddWithValue("actor",actor);await refund.ExecuteNonQueryAsync(ct);}
+  await using(var payment=new NpgsqlCommand("INSERT INTO clubcrm.payment_transactions(id,transaction_reference,member_id,transaction_type,amount,status,payment_method,idempotency_key,metadata,currency_code) VALUES(@id,@reference,@member,'POS Refund',@amount,'Refunded',@method,@key,@metadata::jsonb,@currency)",connection,tx)){payment.Parameters.AddWithValue("id",Guid.NewGuid());payment.Parameters.AddWithValue("reference","REF-"+orderNumber);payment.Parameters.AddWithValue("member",(object?)memberId??DBNull.Value);payment.Parameters.AddWithValue("amount",amount);payment.Parameters.AddWithValue("method",method);payment.Parameters.AddWithValue("key","POS-REFUND:"+orderId.ToString("N"));payment.Parameters.AddWithValue("metadata",JsonSerializer.Serialize(new{posOrderId=orderId,originalOrder=orderNumber,reason=input.Reason,restocked=input.RestockItems,refundMode="cashier-recorded"}));payment.Parameters.AddWithValue("currency",currency);await payment.ExecuteNonQueryAsync(ct);}
+  await using(var update=new NpgsqlCommand("UPDATE clubcrm.pos_orders SET status='Refunded' WHERE id=@id AND status='Paid'",connection,tx)){update.Parameters.AddWithValue("id",orderId);if(await update.ExecuteNonQueryAsync(ct)!=1)throw new InvalidOperationException("Order status changed; refresh and retry.");}
+  await using(var original=new NpgsqlCommand("UPDATE clubcrm.payment_transactions SET status='Refunded' WHERE transaction_reference=@reference AND transaction_type='POS Sale' AND status='Completed'",connection,tx)){original.Parameters.AddWithValue("reference",orderNumber);await original.ExecuteNonQueryAsync(ct);}
+  await tx.CommitAsync(ct);
+ }
+
  public async Task<PosReceiptViewModel?> GetReceiptAsync(Guid id,VenueAccessScope scope,CancellationToken ct)
  {
   await using var connection=await dataSource.OpenConnectionAsync(ct);
   PosReceiptViewModel? result=null;
   await using(var cmd=new NpgsqlCommand("""
-   SELECT o.id,o.order_number,v.name,m.full_name,o.currency_code,o.payment_method,o.subtotal,o.total_amount,o.paid_at
+   SELECT o.id,o.order_number,v.name,m.full_name,o.currency_code,o.payment_method,o.subtotal,o.total_amount,o.paid_at,o.status
    FROM clubcrm.pos_orders o JOIN clubcrm.venues v ON v.id=o.venue_id LEFT JOIN clubcrm.members m ON m.id=o.member_id
    WHERE o.id=@id AND (NOT @restricted OR v.name=ANY(@venues));
    """,connection))
-  {cmd.Parameters.AddWithValue("id",id);AddScope(cmd,scope);await using var rd=await cmd.ExecuteReaderAsync(ct);if(!await rd.ReadAsync(ct))return null;result=new(){Id=rd.GetGuid(0),OrderNumber=rd.GetString(1),Venue=rd.GetString(2),MemberName=rd.IsDBNull(3)?null:rd.GetString(3),Currency=rd.GetString(4),PaymentMethod=rd.GetString(5),Subtotal=rd.GetDecimal(6),Total=rd.GetDecimal(7),PaidAt=rd.GetFieldValue<DateTimeOffset>(8)};}
+  {cmd.Parameters.AddWithValue("id",id);AddScope(cmd,scope);await using var rd=await cmd.ExecuteReaderAsync(ct);if(!await rd.ReadAsync(ct))return null;result=new(){Id=rd.GetGuid(0),OrderNumber=rd.GetString(1),Venue=rd.GetString(2),MemberName=rd.IsDBNull(3)?null:rd.GetString(3),Currency=rd.GetString(4),PaymentMethod=rd.GetString(5),Subtotal=rd.GetDecimal(6),Total=rd.GetDecimal(7),PaidAt=rd.GetFieldValue<DateTimeOffset>(8),Status=rd.GetString(9)};}
   var lines=new List<PosReceiptLine>();
   await using(var cmd=new NpgsqlCommand("SELECT item_name_snapshot,sku_snapshot,quantity,unit_price,line_total FROM clubcrm.pos_order_items WHERE order_id=@id ORDER BY id",connection))
   {cmd.Parameters.AddWithValue("id",id);await using var rd=await cmd.ExecuteReaderAsync(ct);while(await rd.ReadAsync(ct))lines.Add(new(rd.GetString(0),rd.GetString(1),rd.GetDecimal(2),rd.GetDecimal(3),rd.GetDecimal(4)));}
-  return new PosReceiptViewModel{Id=result.Id,OrderNumber=result.OrderNumber,Venue=result.Venue,MemberName=result.MemberName,Currency=result.Currency,PaymentMethod=result.PaymentMethod,Subtotal=result.Subtotal,Total=result.Total,PaidAt=result.PaidAt,Lines=lines};
+  string? refundReason=null;
+  if(result.Status=="Refunded")
+  await using(var cmd=new NpgsqlCommand("SELECT reason FROM clubcrm.pos_refunds WHERE order_id=@id",connection))
+  {cmd.Parameters.AddWithValue("id",id);refundReason=(string?)await cmd.ExecuteScalarAsync(ct);}
+  return new PosReceiptViewModel{Id=result.Id,OrderNumber=result.OrderNumber,Venue=result.Venue,MemberName=result.MemberName,Currency=result.Currency,PaymentMethod=result.PaymentMethod,Subtotal=result.Subtotal,Total=result.Total,PaidAt=result.PaidAt,Status=result.Status,RefundReason=refundReason,Lines=lines};
  }
  private static void AddScope(NpgsqlCommand cmd,VenueAccessScope scope){cmd.Parameters.AddWithValue("restricted",scope.IsRestricted);cmd.Parameters.AddWithValue("venues",scope.AllowedVenueNames.ToArray());}
 }

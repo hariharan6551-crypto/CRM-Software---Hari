@@ -46,7 +46,7 @@ public sealed class PermissionAuthorizationFilter(AccessControlStore accessContr
             return action switch
             {
                 "Index" or "Receipt" => ("pos", "view"),
-                "Checkout" => ("pos", "approve"),
+                "Checkout" or "Refund" => ("pos", "approve"),
                 _ => ("pos", "manage")
             };
         if (controller == "Campaigns")

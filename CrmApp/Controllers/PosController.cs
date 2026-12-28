@@ -16,6 +16,14 @@ public sealed class PosController(PosStore store,AccessControlStore access):Cont
   catch(InvalidOperationException ex){TempData["Error"]=ex.Message;}
   return RedirectToAction(nameof(Index));
  }
+ [HttpPost,ValidateAntiForgeryToken]
+ public async Task<IActionResult> Refund(PosRefundInput input,CancellationToken ct)
+ {
+  if(!ModelState.IsValid)TempData["Error"]="Enter a reason for the refund.";
+  else try{await store.RefundAsync(input,Actor(),await Scope(ct),ct);TempData["Success"]="Refund recorded and order updated.";}
+  catch(InvalidOperationException ex){TempData["Error"]=ex.Message;}
+  return RedirectToAction(nameof(Receipt),new{id=input.OrderId});
+ }
  public async Task<IActionResult> Receipt(Guid id,CancellationToken ct){var receipt=await store.GetReceiptAsync(id,await Scope(ct),ct);return receipt is null?NotFound():View(receipt);}
  private Guid Actor()=>Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
  private Task<VenueAccessScope> Scope(CancellationToken ct)=>access.GetVenueScopeAsync(Actor(),ct);

@@ -38,6 +38,10 @@ public sealed class PosReceiptViewModel
  public decimal Subtotal {get;init;}
  public decimal Total {get;init;}
  public DateTimeOffset PaidAt {get;init;}
+ public string Status {get;init;}="Paid";
+ public string? RefundReason {get;init;}
  public IReadOnlyList<PosReceiptLine> Lines {get;init;}=[];
 }
 public sealed record PosReceiptLine(string Name,string Sku,decimal Quantity,decimal UnitPrice,decimal Total);
+
+public sealed class PosRefundInput { [Required] public Guid OrderId {get;set;} [Required,StringLength(500)] public string Reason {get;set;}=string.Empty; public bool RestockItems {get;set;}=true; }
