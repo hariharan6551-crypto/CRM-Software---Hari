@@ -34,6 +34,14 @@ public sealed class PermissionAuthorizationFilter(AccessControlStore accessContr
         var action = descriptor.ActionName;
         if (controller == "Home") return action == "Index" ? ("dashboard", "view") : null;
         if (controller == "NexaAssistant") return ("dashboard", "view");
+        if (controller == "MemberEngagement")
+            return action switch
+            {
+                "Index" => ("member-engagement", "view"),
+                "LogInteraction" => ("member-engagement", "create"),
+                "UpdateFollowUp" => ("member-engagement", "edit"),
+                _ => ("member-engagement", "manage")
+            };
         if (controller == "Workforce")
             return action switch
             {

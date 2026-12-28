@@ -33,7 +33,7 @@ public sealed class AccessControlStore(NpgsqlDataSource dataSource, IPasswordHas
                         SELECT 1 FROM clubcrm.user_roles AS ur
                         JOIN clubcrm.roles AS role ON role.id = ur.role_id AND role.is_active
                         WHERE ur.user_id = user_record.id AND role.name = 'Super Administrator') THEN true
-                    WHEN @module IN ('members', 'memberships', 'payments-finance', 'rewards')
+                    WHEN @module IN ('members', 'memberships', 'payments-finance', 'rewards', 'member-engagement')
                       AND user_record.restrict_to_assigned_venues THEN false
                     WHEN @action IN ('delete', 'manage') AND NOT EXISTS (
                         SELECT 1 FROM clubcrm.user_roles AS ur
@@ -76,7 +76,7 @@ public sealed class AccessControlStore(NpgsqlDataSource dataSource, IPasswordHas
                     SELECT 1 FROM clubcrm.user_roles AS ur
                     JOIN clubcrm.roles AS role ON role.id = ur.role_id AND role.is_active
                     WHERE ur.user_id = user_record.id AND role.name = 'Super Administrator') THEN true
-                WHEN module.slug IN ('members', 'memberships', 'payments-finance', 'rewards')
+                WHEN module.slug IN ('members', 'memberships', 'payments-finance', 'rewards', 'member-engagement')
                   AND user_record.restrict_to_assigned_venues THEN false
                 ELSE COALESCE(override.is_allowed,
                     EXISTS (
@@ -90,8 +90,8 @@ public sealed class AccessControlStore(NpgsqlDataSource dataSource, IPasswordHas
                 WHEN 'members' THEN 3 WHEN 'memberships' THEN 4 WHEN 'gaming-stations' THEN 5
                 WHEN 'bookings' THEN 6 WHEN 'gaming-sessions' THEN 7 WHEN 'tickets-events' THEN 8
                 WHEN 'rewards' THEN 9 WHEN 'promotions' THEN 10 WHEN 'campaigns' THEN 11
-                WHEN 'payments-finance' THEN 12 WHEN 'customer-support' THEN 13 WHEN 'employees' THEN 14 WHEN 'workforce' THEN 15
-                WHEN 'reports-analytics' THEN 16 WHEN 'website-cms' THEN 16 WHEN 'users-access' THEN 17
+                WHEN 'payments-finance' THEN 12 WHEN 'customer-support' THEN 13 WHEN 'employees' THEN 14 WHEN 'workforce' THEN 15 WHEN 'member-engagement' THEN 16
+                WHEN 'reports-analytics' THEN 17 WHEN 'website-cms' THEN 18 WHEN 'users-access' THEN 19
                 WHEN 'settings' THEN 18 ELSE 100 END, module.title;
             """;
 

@@ -76,6 +76,7 @@ builder.Services.AddSingleton<GamerStore>();
 builder.Services.AddSingleton<DashboardStore>();
 builder.Services.AddSingleton<NexoConversationStore>();
 builder.Services.AddSingleton<WorkforceStore>();
+builder.Services.AddSingleton<MemberEngagementStore>();
 builder.Services.AddHttpClient<NexoAiService>(client => client.Timeout = TimeSpan.FromSeconds(25));
 
 var app = builder.Build();
