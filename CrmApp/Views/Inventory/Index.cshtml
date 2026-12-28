@@ -1,0 +1,35 @@
+@model InventoryPageViewModel
+@{
+ ViewData["Title"]="Inventory & Stock";
+}
+<div class="module-page">
+ <div class="module-heading"><div><a asp-controller="Home" asp-action="Index" class="module-back">← Overview</a><p class="module-kicker">CLUBNEX VENUE OPERATIONS</p><h1>Inventory & Stock</h1><p class="text-secondary mb-0">Track F&B, beverages, merchandise, gaming accessories and venue consumables.</p></div></div>
+ @if(ViewBag.Success is string success){<div class="alert alert-success">@success</div>}
+ @if(ViewBag.Error is string error){<div class="alert alert-danger">@error</div>}
+ <div class="row g-3 mb-4"><div class="col-md-4"><div class="module-stat"><span>Items in catalog</span><strong>@Model.Items.Count</strong></div></div><div class="col-md-4"><div class="module-stat"><span>Low stock items</span><strong>@Model.LowStockCount</strong></div></div><div class="col-md-4"><div class="module-stat"><span>Venues available</span><strong>@Model.Venues.Count</strong></div></div></div>
+ <div class="row g-4 mb-4">
+  <div class="col-xl-6"><section class="card border-0 shadow-sm h-100"><div class="card-body"><h2 class="h5 mb-3">Add inventory item</h2><form asp-action="AddItem" method="post" class="row g-2">@Html.AntiForgeryToken()
+   <div class="col-md-6"><label class="form-label">Venue</label><select class="form-select" name="VenueId" required><option value="">Select venue</option>@foreach(var v in Model.Venues){<option value="@v.Id">@v.Name</option>}</select></div>
+   <div class="col-md-6"><label class="form-label">SKU / item code</label><input class="form-control" name="Sku" maxlength="60" required/></div>
+   <div class="col-12"><label class="form-label">Item name</label><input class="form-control" name="Name" maxlength="160" required placeholder="e.g. Bottled water 500ml"/></div>
+   <div class="col-md-6"><label class="form-label">Category</label><select class="form-select" name="Category"><option>Food</option><option>Beverage</option><option>Merchandise</option><option>Gaming Accessory</option><option>Consumable</option><option>Other</option></select></div>
+   <div class="col-md-6"><label class="form-label">Unit</label><input class="form-control" name="Unit" maxlength="24" value="each" required/></div>
+   <div class="col-md-4"><label class="form-label">Sale price</label><input class="form-control" type="number" min="0" step="0.01" name="SalePrice" value="0"/></div>
+   <div class="col-md-4"><label class="form-label">Cost price</label><input class="form-control" type="number" min="0" step="0.01" name="CostPrice" value="0"/></div>
+   <div class="col-md-4"><label class="form-label">Reorder level</label><input class="form-control" type="number" min="0" step="0.001" name="ReorderLevel" value="0"/></div>
+   <div class="col-12"><button class="btn btn-primary" type="submit" disabled="@(Model.Venues.Count==0)">Create item</button></div>
+  </form></div></section></div>
+  <div class="col-xl-6"><section class="card border-0 shadow-sm h-100"><div class="card-body"><h2 class="h5 mb-3">Stock adjustment</h2><form asp-action="AdjustStock" method="post" class="row g-2">@Html.AntiForgeryToken()
+   <div class="col-12"><label class="form-label">Inventory item</label><select class="form-select" name="ItemId" required><option value="">Select item</option>@foreach(var i in Model.Items.Where(x=>x.IsActive)){<option value="@i.Id">@i.Name · @i.Sku · @i.Venue (on hand: @i.QuantityOnHand)</option>}</select></div>
+   <div class="col-md-6"><label class="form-label">Movement</label><select class="form-select" name="MovementType"><option value="StockIn">Stock in / purchase</option><option value="StockOut">Stock out / wastage</option><option value="Adjustment">Positive adjustment</option></select></div>
+   <div class="col-md-6"><label class="form-label">Quantity</label><input class="form-control" type="number" min="0.001" step="0.001" name="Quantity" required/></div>
+   <div class="col-md-6"><label class="form-label">Unit cost (optional)</label><input class="form-control" type="number" min="0" step="0.01" name="UnitCost"/></div>
+   <div class="col-md-6"><label class="form-label">Reference (optional)</label><input class="form-control" name="Reference" maxlength="100" placeholder="Supplier invoice / reference"/></div>
+   <div class="col-12"><label class="form-label">Reason</label><input class="form-control" name="Reason" maxlength="300" required placeholder="e.g. Opening stock, supplier delivery, damaged stock"/></div>
+   <div class="col-12"><button class="btn btn-primary" type="submit" disabled="@(Model.Items.Count==0)">Record stock movement</button></div>
+  </form><p class="small text-secondary mt-3 mb-0">Stock changes are transactional and recorded in the inventory movement ledger. Stock cannot fall below zero.</p></div></section></div>
+ </div>
+ <section class="card border-0 shadow-sm"><div class="card-body"><h2 class="h5">Venue stock register</h2>
+ @if(Model.Items.Count==0){<p class="text-secondary mb-0">No inventory items created yet.</p>}else{<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Item</th><th>Venue</th><th>Category</th><th>Sale price</th><th>Cost</th><th>On hand</th><th>Reorder at</th><th>Status</th></tr></thead><tbody>@foreach(var i in Model.Items){<tr><td><strong>@i.Name</strong><small class="text-secondary d-block">@i.Sku</small></td><td>@i.Venue</td><td>@i.Category</td><td>@i.SalePrice.ToString("N2")</td><td>@i.CostPrice.ToString("N2")</td><td>@i.QuantityOnHand.ToString("N3") @i.Unit</td><td>@i.ReorderLevel.ToString("N3")</td><td>@if(!i.IsActive){<span class="module-status">Inactive</span>}else if(i.QuantityOnHand<=i.ReorderLevel){<span class="badge bg-warning text-dark">Low stock</span>}else{<span class="module-status">In stock</span>}</td></tr>}</tbody></table></div>}
+ </div></section>
+</div>
