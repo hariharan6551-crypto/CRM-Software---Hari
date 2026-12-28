@@ -118,4 +118,12 @@
             </tbody></table></div>}
         </div>
     </section>
+    <section class="card border-0 shadow-sm mt-4">
+        <div class="card-body">
+            <h2 class="h5">Staff performance snapshot · last 30 days</h2>
+            <p class="text-secondary small">Objective operational measures only: attendance, logged hours, completed tasks and overdue tasks.</p>
+            @if(Model.Performance.Count==0){<p class="text-secondary mb-0">No workforce activity recorded in the last 30 days.</p>}
+            else{<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Staff member</th><th>Shifts</th><th>Hours logged</th><th>Tasks completed</th><th>Overdue tasks</th></tr></thead><tbody>@foreach(var p in Model.Performance){<tr><td>@p.StaffName</td><td>@p.Shifts</td><td>@p.HoursLogged.ToString("N1")</td><td>@p.TasksCompleted</td><td>@p.OverdueTasks</td></tr>}</tbody></table></div>}
+        </div>
+    </section>
 </div>

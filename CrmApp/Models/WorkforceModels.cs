@@ -9,6 +9,7 @@ public sealed class WorkforcePageViewModel
     public IReadOnlyList<WorkforceAttendanceRow> Attendance { get; init; } = [];
     public IReadOnlyList<WorkforceShiftRow> Shifts { get; init; } = [];
     public IReadOnlyList<WorkforceTaskRow> Tasks { get; init; } = [];
+    public IReadOnlyList<WorkforcePerformanceRow> Performance { get; init; } = [];
     public bool IsCheckedIn { get; init; }
     public long OpenTasks { get; init; }
     public long OverdueTasks { get; init; }
@@ -20,6 +21,7 @@ public sealed record WorkforceStaffOption(Guid Id, string Name, string Email);
 public sealed record WorkforceAttendanceRow(Guid Id, string StaffName, string Venue, DateTimeOffset CheckInAt, DateTimeOffset? CheckOutAt, string? Notes);
 public sealed record WorkforceShiftRow(Guid Id, string StaffName, string Venue, string RoleTitle, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Status);
 public sealed record WorkforceTaskRow(Guid Id, string AssignedTo, string Venue, string Title, string Priority, string Status, DateTimeOffset? DueAt);
+public sealed record WorkforcePerformanceRow(string StaffName, long Shifts, decimal HoursLogged, long TasksCompleted, long OverdueTasks);
 
 public sealed class WorkforceShiftInput
 {

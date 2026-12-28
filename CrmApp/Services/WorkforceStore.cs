@@ -99,6 +99,37 @@ public sealed class WorkforceStore(NpgsqlDataSource dataSource)
             }
         }
 
+        var performance = new List<WorkforcePerformanceRow>();
+        await using (var command = new NpgsqlCommand("""
+            WITH attendance_stats AS (
+              SELECT a.staff_user_id,count(*) AS shifts,
+                round((sum(extract(epoch FROM (coalesce(a.check_out_at,now())-a.check_in_at))/3600))::numeric,1) AS hours_logged
+              FROM clubcrm.staff_attendance a JOIN clubcrm.venues v ON v.id=a.venue_id
+              WHERE a.check_in_at>=current_date-30 AND (NOT @restricted OR v.name=ANY(@venues))
+              GROUP BY a.staff_user_id
+            ), task_stats AS (
+              SELECT t.assigned_to_user_id,
+                count(*) FILTER(WHERE t.status='Completed') AS completed,
+                count(*) FILTER(WHERE t.due_at<now() AND t.status IN ('Open','In Progress','Blocked')) AS overdue
+              FROM clubcrm.staff_tasks t JOIN clubcrm.venues v ON v.id=t.venue_id
+              WHERE t.created_at>=current_date-30 AND (NOT @restricted OR v.name=ANY(@venues))
+              GROUP BY t.assigned_to_user_id
+            )
+            SELECT u.display_name,coalesce(a.shifts,0),coalesce(a.hours_logged,0),
+                   coalesce(t.completed,0),coalesce(t.overdue,0)
+            FROM clubcrm.users u
+            LEFT JOIN attendance_stats a ON a.staff_user_id=u.id
+            LEFT JOIN task_stats t ON t.assigned_to_user_id=u.id
+            WHERE u.is_active AND (a.staff_user_id IS NOT NULL OR t.assigned_to_user_id IS NOT NULL)
+            ORDER BY coalesce(t.overdue,0) DESC,coalesce(t.completed,0) DESC,u.display_name;
+            """, connection))
+        {
+            AddScope(command, scope);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+                performance.Add(new(reader.GetString(0),reader.GetInt64(1),reader.GetDecimal(2),reader.GetInt64(3),reader.GetInt64(4)));
+        }
+
         var checkedIn = false;
         await using (var command = new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM clubcrm.staff_attendance WHERE staff_user_id=@actor AND check_out_at IS NULL);", connection))
         {
@@ -116,7 +147,7 @@ public sealed class WorkforceStore(NpgsqlDataSource dataSource)
             AddScope(command, scope);
             onSite = (long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L);
         }
-        return new WorkforcePageViewModel { Venues=venues, Staff=staff, Attendance=attendance, Shifts=shifts, Tasks=tasks,
+        return new WorkforcePageViewModel { Venues=venues, Staff=staff, Attendance=attendance, Shifts=shifts, Tasks=tasks, Performance=performance,
             IsCheckedIn=checkedIn, OpenTasks=openTasks, OverdueTasks=overdueTasks, StaffOnSite=onSite };
     }
 
