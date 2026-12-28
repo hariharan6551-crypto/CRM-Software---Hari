@@ -1,0 +1,23 @@
+@model ReportsPageViewModel
+@{ViewData["Title"]="Reports & Analytics";}
+<div class="module-page">
+ <div class="module-heading"><div><a asp-controller="Home" asp-action="Index" class="module-back">← Overview</a><p class="module-kicker">CLUBNEX BUSINESS INTELLIGENCE</p><h1>Reports & Analytics</h1><p class="text-secondary mb-0">Operational performance from recorded venue transactions, attendance and stock.</p></div></div>
+ @if(TempData["Error"] is string error){<div class="alert alert-danger">@error</div>}
+ <section class="card border-0 shadow-sm mb-4"><div class="card-body"><form method="get" class="row g-2 align-items-end">
+ <div class="col-md-3"><label class="form-label">From date</label><input class="form-control" type="date" name="fromDate" value="@Model.FromDate.ToString("yyyy-MM-dd")" required/></div>
+ <div class="col-md-3"><label class="form-label">To date</label><input class="form-control" type="date" name="toDate" value="@Model.ToDate.ToString("yyyy-MM-dd")" required/></div>
+ <div class="col-md-4"><label class="form-label">Venue</label><select class="form-select" name="venueId"><option value="">All accessible venues</option>@foreach(var v in Model.Venues){if(Model.VenueId==v.Id){<option value="@v.Id" selected>@v.Name</option>}else{<option value="@v.Id">@v.Name</option>}}</select></div>
+ <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Apply filters</button></div></form></div></section>
+ <p class="small text-secondary">Reporting period: @Model.FromDate.ToString("dd MMM yyyy") – @Model.ToDate.ToString("dd MMM yyyy")</p>
+ <div class="row g-3 mb-4">
+ <div class="col-sm-6 col-xl-3"><div class="module-stat"><span>POS paid orders</span><strong>@Model.PosOrders</strong></div></div>
+ <div class="col-sm-6 col-xl-3"><div class="module-stat"><span>POS sales by currency</span>@if(Model.PosTotals.Count==0){<strong>—</strong>}else{foreach(var x in Model.PosTotals){<strong>@x.Currency @x.PaidSales.ToString("N2")</strong>}}</div></div>
+ <div class="col-sm-6 col-xl-3"><div class="module-stat"><span>Refunded POS orders</span><strong>@Model.RefundedOrders</strong>@foreach(var x in Model.PosTotals.Where(x=>x.RefundedOrders>0)){<small>@x.Currency @x.RefundAmount.ToString("N2")</small>}</div></div>
+ <div class="col-sm-6 col-xl-3"><div class="module-stat"><span>New members</span><strong>@Model.NewMembers</strong></div></div>
+ <div class="col-sm-6 col-xl-3"><div class="module-stat"><span>Paid expenses by currency</span>@if(Model.PaidExpenses.Count==0){<strong>—</strong>}else{foreach(var x in Model.PaidExpenses){<strong>@x.Currency @x.Amount.ToString("N2")</strong>}}</div></div>
+ <div class="col-sm-6 col-xl-3"><div class="module-stat"><span>Staff shifts</span><strong>@Model.StaffShifts</strong></div></div>
+ <div class="col-sm-6 col-xl-3"><div class="module-stat"><span>Staff hours</span><strong>@Model.StaffHours.ToString("N1")</strong></div></div>
+ <div class="col-sm-6 col-xl-3"><div class="module-stat"><span>Low-stock items</span><strong>@Model.LowStockItems</strong></div></div>
+ </div>
+ <section class="card border-0 shadow-sm"><div class="card-body"><h2 class="h5">Report definitions</h2><ul class="mb-0"><li>POS sales include paid POS orders only; refunded sales are reported separately.</li><li>Expenses include expenses marked Paid.</li><li>Staff hours use recorded check-in/check-out time; open shifts contribute zero until checked out.</li><li>New members use registration date and are not venue-attributed.</li><li>Amounts remain separated by currency; different currencies are never added together.</li></ul></div></section>
+</div>
