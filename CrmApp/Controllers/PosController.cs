@@ -24,7 +24,7 @@ public sealed class PosController(PosStore store,AccessControlStore access):Cont
   catch(InvalidOperationException ex){TempData["Error"]=ex.Message;}
   return RedirectToAction(nameof(Receipt),new{id=input.OrderId});
  }
- public async Task<IActionResult> Receipt(Guid id,CancellationToken ct){var receipt=await store.GetReceiptAsync(id,await Scope(ct),ct);return receipt is null?NotFound():View(receipt);}
+ public async Task<IActionResult> Receipt(Guid id,CancellationToken ct){ViewBag.Success=TempData["Success"];ViewBag.Error=TempData["Error"];var receipt=await store.GetReceiptAsync(id,await Scope(ct),ct);return receipt is null?NotFound():View(receipt);}
  private Guid Actor()=>Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
  private Task<VenueAccessScope> Scope(CancellationToken ct)=>access.GetVenueScopeAsync(Actor(),ct);
 }
