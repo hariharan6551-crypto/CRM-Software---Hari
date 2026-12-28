@@ -6,4 +6,5 @@ CREATE TABLE IF NOT EXISTS clubcrm.pos_refunds (
  created_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS ix_pos_refunds_date ON clubcrm.pos_refunds(created_at DESC);
 GRANT SELECT,INSERT ON clubcrm.pos_refunds TO crm_app;
+GRANT UPDATE(status) ON clubcrm.payment_transactions TO crm_app;
 COMMIT;
