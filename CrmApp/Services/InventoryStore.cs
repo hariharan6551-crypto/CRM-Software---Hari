@@ -24,7 +24,16 @@ public sealed class InventoryStore(NpgsqlDataSource dataSource)
    ORDER BY i.is_active DESC,(i.quantity_on_hand<=i.reorder_level) DESC,v.name,i.name;
    """,connection))
   {AddScope(cmd,scope);await using var rd=await cmd.ExecuteReaderAsync(cancellationToken);while(await rd.ReadAsync(cancellationToken)){low=rd.GetInt64(12);items.Add(new(rd.GetGuid(0),rd.GetGuid(1),rd.GetString(2),rd.GetString(3),rd.GetString(4),rd.GetString(5),rd.GetString(6),rd.GetDecimal(7),rd.GetDecimal(8),rd.GetDecimal(9),rd.GetDecimal(10),rd.GetBoolean(11)));}}
-  return new InventoryPageViewModel{Venues=venues,Items=items,LowStockCount=low};
+  var movements=new List<InventoryMovementRow>();
+  await using(var cmd=new NpgsqlCommand("""
+   SELECT i.name,v.name,m.movement_type,m.quantity_change,m.reason,u.display_name,m.created_at
+   FROM clubcrm.inventory_movements m JOIN clubcrm.inventory_items i ON i.id=m.item_id
+   JOIN clubcrm.venues v ON v.id=i.venue_id JOIN clubcrm.users u ON u.id=m.created_by_user_id
+   WHERE NOT @restricted OR v.name=ANY(@venues)
+   ORDER BY m.created_at DESC LIMIT 100;
+   """,connection))
+  {AddScope(cmd,scope);await using var rd=await cmd.ExecuteReaderAsync(cancellationToken);while(await rd.ReadAsync(cancellationToken))movements.Add(new(rd.GetString(0),rd.GetString(1),rd.GetString(2),rd.GetDecimal(3),rd.GetString(4),rd.GetString(5),rd.GetFieldValue<DateTimeOffset>(6)));}
+  return new InventoryPageViewModel{Venues=venues,Items=items,Movements=movements,LowStockCount=low};
  }
 
  public async Task AddItemAsync(InventoryItemInput input,Guid actorId,VenueAccessScope scope,CancellationToken cancellationToken)

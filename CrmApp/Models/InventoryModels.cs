@@ -6,10 +6,12 @@ public sealed class InventoryPageViewModel
 {
  public IReadOnlyList<InventoryVenueOption> Venues {get;init;}=[];
  public IReadOnlyList<InventoryItemRow> Items {get;init;}=[];
+ public IReadOnlyList<InventoryMovementRow> Movements {get;init;}=[];
  public long LowStockCount {get;init;}
 }
 public sealed record InventoryVenueOption(Guid Id,string Name);
 public sealed record InventoryItemRow(Guid Id,Guid VenueId,string Venue,string Sku,string Name,string Category,string Unit,decimal SalePrice,decimal CostPrice,decimal QuantityOnHand,decimal ReorderLevel,bool IsActive);
+public sealed record InventoryMovementRow(string ItemName,string Venue,string Type,decimal QuantityChange,string Reason,string StaffName,DateTimeOffset CreatedAt);
 public sealed class InventoryItemInput
 {
  [Required] public Guid VenueId {get;set;}
