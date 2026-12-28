@@ -95,6 +95,13 @@ JOIN clubcrm.permissions permission ON permission.code IN ('workforce.create','w
 WHERE role.name IN ('Super Administrator','Administrator','Manager')
 ON CONFLICT DO NOTHING;
 
+INSERT INTO clubcrm.role_permissions(role_id,permission_id)
+SELECT role.id, permission.id
+FROM clubcrm.roles role
+JOIN clubcrm.permissions permission ON permission.code='workforce.edit'
+WHERE role.name IN ('Super Administrator','Administrator','Manager','Supervisor','Receptionist','Cashier','Gaming Operator','Marketing Staff')
+ON CONFLICT DO NOTHING;
+
 GRANT SELECT, INSERT, UPDATE ON clubcrm.staff_shifts, clubcrm.staff_attendance, clubcrm.staff_tasks TO crm_app;
 GRANT USAGE ON SCHEMA clubcrm TO crm_app;
 

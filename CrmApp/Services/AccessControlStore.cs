@@ -90,8 +90,8 @@ public sealed class AccessControlStore(NpgsqlDataSource dataSource, IPasswordHas
                 WHEN 'members' THEN 3 WHEN 'memberships' THEN 4 WHEN 'gaming-stations' THEN 5
                 WHEN 'bookings' THEN 6 WHEN 'gaming-sessions' THEN 7 WHEN 'tickets-events' THEN 8
                 WHEN 'rewards' THEN 9 WHEN 'promotions' THEN 10 WHEN 'campaigns' THEN 11
-                WHEN 'payments-finance' THEN 12 WHEN 'customer-support' THEN 13 WHEN 'employees' THEN 14
-                WHEN 'reports-analytics' THEN 15 WHEN 'website-cms' THEN 16 WHEN 'users-access' THEN 17
+                WHEN 'payments-finance' THEN 12 WHEN 'customer-support' THEN 13 WHEN 'employees' THEN 14 WHEN 'workforce' THEN 15
+                WHEN 'reports-analytics' THEN 16 WHEN 'website-cms' THEN 16 WHEN 'users-access' THEN 17
                 WHEN 'settings' THEN 18 ELSE 100 END, module.title;
             """;
 

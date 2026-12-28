@@ -106,7 +106,16 @@ public sealed class WorkforceStore(NpgsqlDataSource dataSource)
             checkedIn = (bool)(await command.ExecuteScalarAsync(cancellationToken) ?? false);
         }
 
-        var onSite = attendance.LongCount(x => x.CheckOutAt is null);
+        long onSite;
+        await using (var command = new NpgsqlCommand("""
+            SELECT count(*) FROM clubcrm.staff_attendance a
+            JOIN clubcrm.venues v ON v.id=a.venue_id
+            WHERE a.check_out_at IS NULL AND (NOT @restricted OR v.name=ANY(@venues));
+            """, connection))
+        {
+            AddScope(command, scope);
+            onSite = (long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L);
+        }
         return new WorkforcePageViewModel { Venues=venues, Staff=staff, Attendance=attendance, Shifts=shifts, Tasks=tasks,
             IsCheckedIn=checkedIn, OpenTasks=openTasks, OverdueTasks=overdueTasks, StaffOnSite=onSite };
     }
