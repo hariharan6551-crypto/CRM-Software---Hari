@@ -34,6 +34,14 @@ public sealed class PermissionAuthorizationFilter(AccessControlStore accessContr
         var action = descriptor.ActionName;
         if (controller == "Home") return action == "Index" ? ("dashboard", "view") : null;
         if (controller == "NexaAssistant") return ("dashboard", "view");
+        if (controller == "Finance")
+            return action switch
+            {
+                "Index" => ("payments-finance", "view"),
+                "CreateExpense" => ("payments-finance", "create"),
+                "Approve" or "MarkPaid" or "Reject" => ("payments-finance", "approve"),
+                _ => ("payments-finance", "manage")
+            };
         if (controller == "Procurement")
             return action switch
             {

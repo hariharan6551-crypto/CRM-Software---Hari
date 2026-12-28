@@ -49,6 +49,7 @@
         "campaigns" => currentController == "Campaigns",
         "pos" => currentController == "Pos",
         "procurement" => currentController == "Procurement",
+        "payments-finance" => currentController == "Finance",
         _ => string.Equals(currentModule, module.Slug, StringComparison.OrdinalIgnoreCase)
     };
     var icon = icons.TryGetValue(module.Slug, out var value) ? value : iconPrefix + "<circle cx='12' cy='12' r='8'/></svg>";
@@ -100,6 +101,10 @@
     else if (module.Slug == "workforce")
     {
         <a class="sidebar-link @(active ? "active" : "")" asp-controller="Workforce" asp-action="Index" title="@module.Title"><span class="sidebar-icon">@Html.Raw(icon)</span>@module.Title</a>
+    }
+    else if (module.Slug == "payments-finance")
+    {
+        <a class="sidebar-link @(active ? "active" : "")" asp-controller="Finance" asp-action="Index" title="@module.Title"><span class="sidebar-icon">@Html.Raw(icon)</span>@module.Title</a>
     }
     else if (module.Slug == "procurement")
     {
