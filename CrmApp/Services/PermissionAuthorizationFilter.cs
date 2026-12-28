@@ -1,107 +1,69 @@
-using System.Security.Claims;
-using CrmApp.Services;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Controllers;
-using Microsoft.AspNetCore.Mvc.Filters;
-
-namespace CrmApp.Security;
-
-public sealed class PermissionAuthorizationFilter(AccessControlStore accessControlStore) : IAsyncAuthorizationFilter
-{
-    public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
-    {
-        if (context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is not null ||
-            context.HttpContext.User.Identity?.IsAuthenticated != true) return;
-        if (!Guid.TryParse(context.HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ||
-            context.ActionDescriptor is not ControllerActionDescriptor action)
-        {
-            context.Result = new ForbidResult();
-            return;
-        }
-        var permission = GetRequiredPermission(action, context.RouteData.Values);
-        if (permission is null) return;
-        var allowed = await accessControlStore.IsAuthorizedAsync(userId, permission.Value.Module, permission.Value.Action);
-        if (!allowed)
-            context.Result = permission.Value.Action is "create" or "edit" or "delete" or "approve" or "export" or "manage"
-                ? new ObjectResult("Your account does not have permission to perform this action.") { StatusCode = StatusCodes.Status403Forbidden }
-                : new ForbidResult();
-    }
-
-    private static (string Module, string Action)? GetRequiredPermission(ControllerActionDescriptor descriptor, RouteValueDictionary routeValues)
-    {
-        var controller = descriptor.ControllerName;
-        var action = descriptor.ActionName;
-        if (controller == "Home") return action == "Index" ? ("dashboard", "view") : null;
-        if (controller == "NexaAssistant") return ("dashboard", "view");
-        if (controller == "Campaigns")
-            return action switch
-            {
-                "Index" => ("campaigns", "view"),
-                "Create" or "SaveTemplate" => ("campaigns", "create"),
-                "Schedule" => ("campaigns", "edit"),
-                _ => ("campaigns", "manage")
-            };
-        if (controller == "Inventory")
-            return action switch
-            {
-                "Index" => ("inventory", "view"),
-                "AddItem" => ("inventory", "create"),
-                "AdjustStock" => ("inventory", "edit"),
-                _ => ("inventory", "manage")
-            };
-        if (controller == "MemberEngagement")
-            return action switch
-            {
-                "Index" => ("member-engagement", "view"),
-                "LogInteraction" => ("member-engagement", "create"),
-                "UpdateFollowUp" => ("member-engagement", "edit"),
-                _ => ("member-engagement", "manage")
-            };
-        if (controller == "Workforce")
-            return action switch
-            {
-                "Index" => ("workforce", "view"),
-                "CheckIn" or "CheckOut" or "UpdateTask" => ("workforce", "edit"),
-                "CreateShift" or "CreateTask" => ("workforce", "create"),
-                _ => ("workforce", "manage")
-            };
-        if (controller == "Gamers")
-            return action switch { "Index" or "Details" => ("members", "view"), "Renew" or "AdjustPoints" or "AdjustTickets" or "UpdatePreferences" => ("members", "edit"), _ => ("members", "manage") };
-        if (controller == "Contacts")
-            return action switch { "Index" => ("members", "view"), "Export" => ("members", "export"), "Create" => ("members", "create"), "Edit" => ("members", "edit"), "Delete" => ("members", "delete"), _ => ("members", "manage") };
-        if (controller == "MemberOperations")
-            return action switch { "Index" => ("members", "view"), "RedeemReward" => ("rewards", "manage"), _ => ("members", "edit") };
-        if (controller == "GamingOperations")
-            return action switch
-            {
-                "Bookings" => ("bookings", "view"), "CreateBooking" => ("bookings", "create"),
-                "ConfirmBooking" or "RescheduleBooking" or "CancelBooking" => ("bookings", "edit"),
-                "Stations" => ("gaming-stations", "view"), "SaveStation" => ("gaming-stations", "manage"),
-                "Sessions" => ("gaming-sessions", "view"), "StartSession" => ("gaming-sessions", "create"),
-                "PauseSession" or "ResumeSession" or "CompleteSession" => ("gaming-sessions", "edit"),
-                _ => ("gaming-sessions", "manage")
-            };
-        if (controller == "Events")
-            return ( "tickets-events", action switch
-            {
-                "Index" or "Details" or "Ticket" or "Qr" or "Scan" or "Scanner" => "view",
-                "Create" or "Issue" => "create", "Edit" or "CancelTicket" => "edit",
-                "CheckIn" or "ConfirmPayment" or "RefundTicket" => "approve", _ => "manage"
-            });
-        if (controller == "MembershipPackages") return ("memberships", "manage");
-        if (controller == "Modules")
-        {
-            var module = routeValues.TryGetValue("moduleSlug", out var value) ? value?.ToString() : null;
-            if (string.IsNullOrWhiteSpace(module)) return ("settings", "manage");
-            return (module, action switch { "Index" => "view", "Create" => "create", "Edit" => "edit", "Delete" => "delete", _ => "manage" });
-        }
-        if (controller == "VenueAccess")
-            return action switch { "Index" => ("venues", "view"), "CheckIn" => ("venues", "create"), "CheckOut" => ("venues", "edit"), "SetCapacity" => ("venues", "manage"), _ => ("venues", "manage") };
-        if (controller == "Support")
-            return action switch { "Index" or "Details" => ("customer-support", "view"), "Create" => ("customer-support", "create"), "Update" or "AddComment" => ("customer-support", "edit"), _ => ("customer-support", "manage") };
-        if (controller == "Access") return ("users-access", "manage");
-        if (controller == "Account") return action == "Profile" ? ("dashboard", "view") : null;
-        return ("settings", "manage");
-    }
+@model PosPageViewModel
+@{
+ ViewData["Title"]="POS & F&B Sales";
+}
+<div class="module-page">
+ <div class="module-heading"><div><a asp-controller="Home" asp-action="Index" class="module-back">← Overview</a><p class="module-kicker">CLUBNEX VENUE OPERATIONS</p><h1>POS & F&B Sales</h1><p class="text-secondary mb-0">Sell venue food, beverages and merchandise using the venue inventory register.</p></div></div>
+ @if(ViewBag.Success is string success){<div class="alert alert-success">@success</div>}
+ @if(ViewBag.Error is string error){<div class="alert alert-danger">@error</div>}
+ <div class="alert alert-warning">Payment is recorded only after the cashier confirms that cash, card or UPI has actually been received. This is not a connected payment gateway.</div>
+ <div class="row g-3 mb-4"><div class="col-md-4"><div class="module-stat"><span>Today's paid orders</span><strong>@Model.TodayOrderCount</strong></div></div><div class="col-md-4"><div class="module-stat"><span>Sellable items</span><strong>@Model.Items.Count</strong></div></div><div class="col-md-4"><div class="module-stat"><span>Venues available</span><strong>@Model.Venues.Count</strong></div></div></div>
+ <section class="card border-0 shadow-sm mb-4"><div class="card-body"><h2 class="h5 mb-3">New sale</h2>
+ <form asp-action="Checkout" method="post" id="posForm" class="row g-3">@Html.AntiForgeryToken()
+  <div class="col-md-4"><label class="form-label">Venue</label><select class="form-select" name="VenueId" id="posVenue" required><option value="">Select venue</option>@foreach(var v in Model.Venues){<option value="@v.Id">@v.Name</option>}</select></div>
+  <div class="col-md-4"><label class="form-label">Currency (ISO 4217)</label><input class="form-control" name="CurrencyCode" maxlength="3" minlength="3" value="INR" required/></div>
+  <div class="col-md-4"><label class="form-label">Payment method</label><select class="form-select" name="PaymentMethod"><option>Cash</option><option>Card</option><option>UPI</option></select></div>
+  @if(Model.Members.Count>0){<div class="col-12"><label class="form-label">Member (optional)</label><select class="form-select" name="MemberId"><option value="">Visitor / non-member sale</option>@foreach(var m in Model.Members){<option value="@m.Id">@m.Name (@m.MemberNumber)</option>}</select></div>}
+  <div class="col-12"><div class="d-flex justify-content-between align-items-center"><strong>Order items</strong><button type="button" class="btn btn-sm btn-outline-primary" id="addPosLine">Add item</button></div></div>
+  <div class="col-12" id="posLines">
+   <div class="row g-2 pos-line mb-2"><div class="col-md-8"><select class="form-select" name="Items[0].ItemId" required><option value="">Select item</option>@foreach(var i in Model.Items){<option value="@i.Id" data-venue="@i.VenueId" data-price="@i.Price">@i.Venue · @i.Name · @i.Sku · Stock @i.Stock · @i.Price</option>}</select></div><div class="col-md-3"><input class="form-control" type="number" name="Items[0].Quantity" min="0.001" step="0.001" value="1" required/></div><div class="col-md-1"><button class="btn btn-outline-danger remove-pos-line" type="button" disabled>×</button></div></div>
+  </div>
+  <div class="col-12"><p class="small text-secondary">Line items must belong to the selected venue. The server recalculates totals and checks stock inside a database transaction. Tax/discount configuration and payment-gateway processing are not enabled in this release.</p><button class="btn btn-primary" type="submit" disabled="@(Model.Items.Count==0||Model.Venues.Count==0)">Confirm payment & create receipt</button></div>
+ </form></div></section>
+ <section class="card border-0 shadow-sm"><div class="card-body"><h2 class="h5">Today's sales</h2>
+ @if(Model.RecentOrders.Count==0){<p class="text-secondary mb-0">No POS orders recorded today.</p>}else{<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Receipt</th><th>Venue</th><th>Member</th><th>Total</th><th>Method</th><th>Paid at</th></tr></thead><tbody>@foreach(var o in Model.RecentOrders){<tr><td><a asp-action="Receipt" asp-route-id="@o.Id">@o.OrderNumber</a></td><td>@o.Venue</td><td>@(o.MemberName??"Visitor")</td><td>@o.Currency @o.Total.ToString("N2")</td><td>@o.PaymentMethod</td><td>@o.PaidAt.ToLocalTime().ToString("dd MMM, h:mm tt")</td></tr>}</tbody></table></div>}
+ </div></section>
+</div>
+@section Scripts {
+<script>
+(() => {
+ const lines = document.getElementById('posLines');
+ const venue = document.getElementById('posVenue');
+ const add = document.getElementById('addPosLine');
+ const refresh = () => {
+   lines.querySelectorAll('.pos-line select').forEach(select => {
+     const current = select.value;
+     Array.from(select.options).forEach(option => {
+       if (!option.value) return;
+       option.hidden = !!venue.value && option.dataset.venue !== venue.value;
+     });
+     if (current && venue.value && select.selectedOptions[0]?.dataset.venue !== venue.value) select.value = '';
+   });
+ };
+ venue.addEventListener('change', refresh);
+ add.addEventListener('click', () => {
+   const index = lines.querySelectorAll('.pos-line').length;
+   const first = lines.querySelector('.pos-line');
+   const row = first.cloneNode(true);
+   row.querySelector('select').name = 'Items[' + index + '].ItemId';
+   row.querySelector('select').value = '';
+   row.querySelector('input').name = 'Items[' + index + '].Quantity';
+   row.querySelector('input').value = '1';
+   row.querySelector('button').disabled = false;
+   lines.appendChild(row);
+   refresh();
+ });
+ lines.addEventListener('click', event => {
+   if (event.target.classList.contains('remove-pos-line') && lines.querySelectorAll('.pos-line').length > 1) {
+     event.target.closest('.pos-line').remove();
+     lines.querySelectorAll('.pos-line').forEach((row,index) => {
+       row.querySelector('select').name = 'Items[' + index + '].ItemId';
+       row.querySelector('input').name = 'Items[' + index + '].Quantity';
+       row.querySelector('button').disabled = index === 0 && lines.querySelectorAll('.pos-line').length === 1;
+     });
+   }
+ });
+ refresh();
+})();
+</script>
 }

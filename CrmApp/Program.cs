@@ -1,113 +1,114 @@
-using CrmApp.Models;
-using CrmApp.Security;
+using System.Security.Claims;
 using CrmApp.Services;
-using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.AspNetCore.HttpOverrides;
-using Npgsql;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc.Filters;
 
-var builder = WebApplication.CreateBuilder(args);
-builder.Services.Configure<ForwardedHeadersOptions>(options =>
+namespace CrmApp.Security;
+
+public sealed class PermissionAuthorizationFilter(AccessControlStore accessControlStore) : IAsyncAuthorizationFilter
 {
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    options.ForwardLimit = 1;
-    options.KnownNetworks.Clear();
-    options.KnownProxies.Clear();
-});
-var platformPortConfigured = int.TryParse(builder.Configuration["PORT"], out var platformPort) && platformPort is > 0 and <= 65535;
-if (platformPortConfigured) builder.WebHost.UseUrls($"http://0.0.0.0:{platformPort}");
-
-var connectionString = PostgresConnectionStringFactory.Create(builder.Configuration, builder.Environment.IsProduction());
-var databaseConnection = new NpgsqlConnectionStringBuilder(connectionString);
-var dataSource = NpgsqlDataSource.Create(connectionString);
-var dataProtectionEncryptionKey = builder.Configuration["CLUBNEX_DATA_PROTECTION_KEY"];
-
-builder.Services.AddControllersWithViews(options => options.Filters.AddService<PermissionAuthorizationFilter>());
-builder.Services.AddScoped<AccessControlStore>();
-builder.Services.AddScoped<PermissionAuthorizationFilter>();
-builder.Services.AddScoped<IPasswordHasher<ClubUser>, PasswordHasher<ClubUser>>();
-builder.Services.AddAntiforgery(options =>
-{
-    options.Cookie.HttpOnly = true;
-    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
-    options.Cookie.SameSite = SameSiteMode.Strict;
-});
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(options =>
+    public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
-        options.Cookie.Name = CookieAuthenticationDefaults.CookiePrefix + CookieAuthenticationDefaults.AuthenticationScheme;
-        options.Cookie.HttpOnly = true;
-        options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
-        options.Cookie.SameSite = SameSiteMode.Lax;
-        options.LoginPath = "/Account/Login";
-        options.ExpireTimeSpan = TimeSpan.FromHours(8);
-        options.SlidingExpiration = false;
-    });
-builder.Services.AddAuthorization(options => options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
-builder.Services.AddRateLimiter(options =>
-{
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddFixedWindowLimiter("account", limiter =>
+        if (context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is not null ||
+            context.HttpContext.User.Identity?.IsAuthenticated != true) return;
+        if (!Guid.TryParse(context.HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ||
+            context.ActionDescriptor is not ControllerActionDescriptor action)
+        {
+            context.Result = new ForbidResult();
+            return;
+        }
+        var permission = GetRequiredPermission(action, context.RouteData.Values);
+        if (permission is null) return;
+        var allowed = await accessControlStore.IsAuthorizedAsync(userId, permission.Value.Module, permission.Value.Action);
+        if (!allowed)
+            context.Result = permission.Value.Action is "create" or "edit" or "delete" or "approve" or "export" or "manage"
+                ? new ObjectResult("Your account does not have permission to perform this action.") { StatusCode = StatusCodes.Status403Forbidden }
+                : new ForbidResult();
+    }
+
+    private static (string Module, string Action)? GetRequiredPermission(ControllerActionDescriptor descriptor, RouteValueDictionary routeValues)
     {
-        limiter.PermitLimit = 10;
-        limiter.Window = TimeSpan.FromMinutes(1);
-        limiter.QueueLimit = 0;
-        limiter.AutoReplenishment = true;
-    });
-});
-builder.Services.AddSingleton(dataSource);
-builder.Services.AddDataProtection().SetApplicationName("CLUBNEX");
-builder.Services.Configure<KeyManagementOptions>(options =>
-    options.XmlRepository = new PostgresXmlRepository(dataSource, dataProtectionEncryptionKey));
-builder.Services.AddSingleton<ContactStore>();
-builder.Services.AddSingleton<MemberOperationsStore>();
-builder.Services.AddSingleton<EventTicketStore>();
-builder.Services.AddSingleton<GamingOperationsStore>();
-builder.Services.AddSingleton<SupportTicketStore>();
-builder.Services.AddSingleton<VenueAccessStore>();
-builder.Services.AddSingleton<ModuleRecordStore>();
-builder.Services.AddSingleton<SystemMonitoringService>();
-builder.Services.AddSingleton<MembershipPackageStore>();
-builder.Services.AddSingleton<GamerStore>();
-builder.Services.AddSingleton<DashboardStore>();
-builder.Services.AddSingleton<NexoConversationStore>();
-builder.Services.AddSingleton<WorkforceStore>();
-builder.Services.AddSingleton<MemberEngagementStore>();
-builder.Services.AddSingleton<InventoryStore>();
-builder.Services.AddSingleton<CampaignStore>();
-builder.Services.AddHttpClient<NexoAiService>(client => client.Timeout = TimeSpan.FromSeconds(25));
-
-var app = builder.Build();
-await using (var startupConnection = await dataSource.OpenConnectionAsync())
-{
-    await using var startupCommand = new NpgsqlCommand("SELECT 1", startupConnection);
-    await startupCommand.ExecuteScalarAsync();
+        var controller = descriptor.ControllerName;
+        var action = descriptor.ActionName;
+        if (controller == "Home") return action == "Index" ? ("dashboard", "view") : null;
+        if (controller == "NexaAssistant") return ("dashboard", "view");
+        if (controller == "Pos")
+            return action switch
+            {
+                "Index" or "Receipt" => ("pos", "view"),
+                "Checkout" => ("pos", "approve"),
+                _ => ("pos", "manage")
+            };
+        if (controller == "Campaigns")
+            return action switch
+            {
+                "Index" => ("campaigns", "view"),
+                "Create" or "SaveTemplate" => ("campaigns", "create"),
+                "Schedule" => ("campaigns", "edit"),
+                _ => ("campaigns", "manage")
+            };
+        if (controller == "Inventory")
+            return action switch
+            {
+                "Index" => ("inventory", "view"),
+                "AddItem" => ("inventory", "create"),
+                "AdjustStock" => ("inventory", "edit"),
+                _ => ("inventory", "manage")
+            };
+        if (controller == "MemberEngagement")
+            return action switch
+            {
+                "Index" => ("member-engagement", "view"),
+                "LogInteraction" => ("member-engagement", "create"),
+                "UpdateFollowUp" => ("member-engagement", "edit"),
+                _ => ("member-engagement", "manage")
+            };
+        if (controller == "Workforce")
+            return action switch
+            {
+                "Index" => ("workforce", "view"),
+                "CheckIn" or "CheckOut" or "UpdateTask" => ("workforce", "edit"),
+                "CreateShift" or "CreateTask" => ("workforce", "create"),
+                _ => ("workforce", "manage")
+            };
+        if (controller == "Gamers")
+            return action switch { "Index" or "Details" => ("members", "view"), "Renew" or "AdjustPoints" or "AdjustTickets" or "UpdatePreferences" => ("members", "edit"), _ => ("members", "manage") };
+        if (controller == "Contacts")
+            return action switch { "Index" => ("members", "view"), "Export" => ("members", "export"), "Create" => ("members", "create"), "Edit" => ("members", "edit"), "Delete" => ("members", "delete"), _ => ("members", "manage") };
+        if (controller == "MemberOperations")
+            return action switch { "Index" => ("members", "view"), "RedeemReward" => ("rewards", "manage"), _ => ("members", "edit") };
+        if (controller == "GamingOperations")
+            return action switch
+            {
+                "Bookings" => ("bookings", "view"), "CreateBooking" => ("bookings", "create"),
+                "ConfirmBooking" or "RescheduleBooking" or "CancelBooking" => ("bookings", "edit"),
+                "Stations" => ("gaming-stations", "view"), "SaveStation" => ("gaming-stations", "manage"),
+                "Sessions" => ("gaming-sessions", "view"), "StartSession" => ("gaming-sessions", "create"),
+                "PauseSession" or "ResumeSession" or "CompleteSession" => ("gaming-sessions", "edit"),
+                _ => ("gaming-sessions", "manage")
+            };
+        if (controller == "Events")
+            return ( "tickets-events", action switch
+            {
+                "Index" or "Details" or "Ticket" or "Qr" or "Scan" or "Scanner" => "view",
+                "Create" or "Issue" => "create", "Edit" or "CancelTicket" => "edit",
+                "CheckIn" or "ConfirmPayment" or "RefundTicket" => "approve", _ => "manage"
+            });
+        if (controller == "MembershipPackages") return ("memberships", "manage");
+        if (controller == "Modules")
+        {
+            var module = routeValues.TryGetValue("moduleSlug", out var value) ? value?.ToString() : null;
+            if (string.IsNullOrWhiteSpace(module)) return ("settings", "manage");
+            return (module, action switch { "Index" => "view", "Create" => "create", "Edit" => "edit", "Delete" => "delete", _ => "manage" });
+        }
+        if (controller == "VenueAccess")
+            return action switch { "Index" => ("venues", "view"), "CheckIn" => ("venues", "create"), "CheckOut" => ("venues", "edit"), "SetCapacity" => ("venues", "manage"), _ => ("venues", "manage") };
+        if (controller == "Support")
+            return action switch { "Index" or "Details" => ("customer-support", "view"), "Create" => ("customer-support", "create"), "Update" or "AddComment" => ("customer-support", "edit"), _ => ("customer-support", "manage") };
+        if (controller == "Access") return ("users-access", "manage");
+        if (controller == "Account") return action == "Profile" ? ("dashboard", "view") : null;
+        return ("settings", "manage");
+    }
 }
-app.Logger.LogInformation("PostgreSQL connection verified at startup for {DatabaseName} on {DatabaseHost}.",
-    databaseConnection.Database, databaseConnection.Host);
-
-app.UseForwardedHeaders();
-if (!app.Environment.IsDevelopment())
-{
-    app.UseExceptionHandler("/Home/Error");
-    app.UseHsts();
-}
-if (!platformPortConfigured) app.UseHttpsRedirection();
-app.UseRouting();
-app.UseRateLimiter();
-app.UseAuthentication();
-app.UseAuthorization();
-app.MapStaticAssets().AllowAnonymous();
-app.MapGet("/health/ready", async (NpgsqlDataSource database, CancellationToken cancellationToken) =>
-{
-    await using var connection = await database.OpenConnectionAsync(cancellationToken);
-    await using var command = new NpgsqlCommand("SELECT 1", connection);
-    await command.ExecuteScalarAsync(cancellationToken);
-    return Results.Ok(new { status = "ready", database = "connected", aiConfigured = !string.IsNullOrWhiteSpace(app.Configuration["NEXO_AI_API_KEY"]) || !string.IsNullOrWhiteSpace(app.Configuration["OPENAI_API_KEY"]) || !string.IsNullOrWhiteSpace(app.Configuration["NEON_AI_GATEWAY_TOKEN"]) });
-}).AllowAnonymous();
-app.MapControllerRoute(name: "default", pattern: "{controller=Home}/{action=Index}/{id?}").WithStaticAssets();
-app.Run();

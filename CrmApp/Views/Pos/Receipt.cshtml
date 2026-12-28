@@ -1,0 +1,12 @@
+@model PosReceiptViewModel
+@{
+ ViewData["Title"]="POS Receipt";
+}
+<div class="module-page">
+ <div class="module-heading"><div><a asp-action="Index" class="module-back">← POS</a><p class="module-kicker">CLUBNEX PAYMENT RECEIPT</p><h1>@Model.OrderNumber</h1><p class="text-secondary mb-0">@Model.Venue · @Model.PaidAt.ToLocalTime().ToString("dd MMM yyyy, h:mm tt")</p></div><button class="btn btn-outline-primary" type="button" onclick="window.print()">Print receipt</button></div>
+ <section class="card border-0 shadow-sm"><div class="card-body">
+  <div class="row mb-3"><div class="col"><strong>Customer</strong><div>@(Model.MemberName??"Visitor")</div></div><div class="col"><strong>Payment</strong><div>@Model.PaymentMethod</div></div><div class="col"><strong>Status</strong><div>Paid</div></div></div>
+  <div class="table-responsive"><table class="table"><thead><tr><th>Item</th><th>SKU</th><th>Qty</th><th>Unit price</th><th>Total</th></tr></thead><tbody>@foreach(var l in Model.Lines){<tr><td>@l.Name</td><td>@l.Sku</td><td>@l.Quantity</td><td>@Model.Currency @l.UnitPrice.ToString("N2")</td><td>@Model.Currency @l.Total.ToString("N2")</td></tr>}</tbody></table></div>
+  <div class="text-end"><p class="mb-1">Subtotal: @Model.Currency @Model.Subtotal.ToString("N2")</p><h2 class="h4">Total paid: @Model.Currency @Model.Total.ToString("N2")</h2></div>
+ </div></section>
+</div>
