@@ -1,0 +1,39 @@
+@model CampaignPageViewModel
+@{
+ ViewData["Title"]="Campaign Management";
+}
+<div class="module-page">
+ <div class="module-heading"><div><a asp-controller="Home" asp-action="Index" class="module-back">← Overview</a><p class="module-kicker">CLUBNEX MEMBER RETENTION</p><h1>Campaign Management</h1><p class="text-secondary mb-0">Plan member renewal, birthday, tournament, loyalty and venue promotion campaigns.</p></div></div>
+ @if(ViewBag.Success is string success){<div class="alert alert-success">@success</div>}
+ @if(ViewBag.Error is string error){<div class="alert alert-danger">@error</div>}
+ <div class="alert alert-info">Campaign creation and scheduling are enabled. Outbound email/SMS/push delivery is intentionally not triggered until an approved provider and consent workflow are configured.</div>
+ <div class="row g-4 mb-4">
+  <div class="col-xl-7"><section class="card border-0 shadow-sm"><div class="card-body"><h2 class="h5 mb-3">Create member campaign</h2><form asp-action="Create" method="post" class="row g-2">@Html.AntiForgeryToken()
+   <div class="col-12"><label class="form-label">Campaign name</label><input class="form-control" name="Name" maxlength="120" required placeholder="e.g. Tournament weekend announcement"/></div>
+   <div class="col-md-6"><label class="form-label">Campaign type</label><select class="form-select" name="CampaignType"><option>One-Time</option><option>Recurring</option><option>Birthday</option><option>Membership</option><option>Expiry</option><option>Promotional</option><option>Attendance</option><option>Loyalty</option><option>Custom</option></select></div>
+   <div class="col-md-6"><label class="form-label">Channel</label><select class="form-select" name="Channel"><option>Email</option><option>SMS</option><option>Push</option></select></div>
+   <div class="col-md-6"><label class="form-label">Gaming tier audience (optional)</label><select class="form-select" name="AudienceTier"><option value="">All eligible LIVE members</option><option>Bronze</option><option>Silver</option><option>Gold</option><option>Platinum</option><option>VIP</option></select></div>
+   <div class="col-md-6"><label class="form-label">Venue association (optional)</label><select class="form-select" name="VenueId"><option value="">All venues / central campaign</option>@foreach(var v in Model.Venues){<option value="@v.Id">@v.Name</option>}</select></div>
+   <div class="col-md-6"><label class="form-label">Sender name</label><input class="form-control" name="SenderName" maxlength="120"/></div>
+   <div class="col-md-6"><label class="form-label">Sender email</label><input class="form-control" name="SenderEmail" maxlength="200"/></div>
+   <div class="col-12"><label class="form-label">Subject</label><input class="form-control" name="Subject" maxlength="160"/></div>
+   <div class="col-12"><label class="form-label">Preview text</label><input class="form-control" name="PreviewText" maxlength="250"/></div>
+   <div class="col-12"><label class="form-label">Message body</label><textarea class="form-control" name="MessageBody" rows="5" maxlength="10000" required></textarea></div>
+   <div class="col-12"><button class="btn btn-primary" type="submit">Save campaign draft</button></div>
+  </form></div></section></div>
+  <div class="col-xl-5"><section class="card border-0 shadow-sm"><div class="card-body"><h2 class="h5 mb-3">Create reusable template</h2><form asp-action="SaveTemplate" method="post" class="row g-2">@Html.AntiForgeryToken()
+   <div class="col-12"><label class="form-label">Template name</label><input class="form-control" name="Name" maxlength="120" required/></div>
+   <div class="col-12"><label class="form-label">Channel</label><select class="form-select" name="Channel"><option>Email</option><option>SMS</option><option>Push</option></select></div>
+   <div class="col-12"><label class="form-label">Subject</label><input class="form-control" name="Subject" maxlength="160"/></div>
+   <div class="col-12"><label class="form-label">Preview text</label><input class="form-control" name="PreviewText" maxlength="250"/></div>
+   <div class="col-12"><label class="form-label">Template body</label><textarea class="form-control" name="Body" rows="5" maxlength="10000" required></textarea></div>
+   <div class="col-12"><button class="btn btn-outline-primary" type="submit">Save template</button></div>
+  </form></div></section></div>
+ </div>
+ <section class="card border-0 shadow-sm mb-4"><div class="card-body"><h2 class="h5">Campaign register</h2>
+ @if(Model.Campaigns.Count==0){<p class="text-secondary mb-0">No campaigns created yet.</p>}else{<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Campaign</th><th>Type / channel</th><th>Audience</th><th>Venue</th><th>Scheduled</th><th>Est. eligible</th><th>Status</th><th>Schedule</th></tr></thead><tbody>@foreach(var c in Model.Campaigns){<tr><td><strong>@c.Name</strong></td><td>@c.Type<small class="text-secondary d-block">@c.Channel</small></td><td>@(c.AudienceTier??"All tiers")</td><td>@(c.Venue??"Central")</td><td>@(c.ScheduledAt?.ToLocalTime().ToString("dd MMM yyyy, h:mm tt")??"—")</td><td>@c.EstimatedAudience</td><td>@c.Status</td><td>@if(c.Status=="Draft"){<form asp-action="Schedule" method="post" class="d-flex gap-1">@Html.AntiForgeryToken()<input type="hidden" name="Id" value="@c.Id"/><input class="form-control form-control-sm" type="datetime-local" name="ScheduledAt" required/><button class="btn btn-sm btn-outline-primary" type="submit">Schedule</button></form>}</td></tr>}</tbody></table></div>}
+ </div></section>
+ <section class="card border-0 shadow-sm"><div class="card-body"><h2 class="h5">Reusable templates</h2>
+ @if(Model.Templates.Count==0){<p class="text-secondary mb-0">No templates saved yet.</p>}else{<div class="table-responsive"><table class="table table-hover"><thead><tr><th>Name</th><th>Channel</th><th>Subject</th><th>Active</th></tr></thead><tbody>@foreach(var t in Model.Templates){<tr><td>@t.Name</td><td>@t.Channel</td><td>@t.Subject</td><td>@(t.IsActive?"Yes":"No")</td></tr>}</tbody></table></div>}
+ </div></section>
+</div>

@@ -33,7 +33,7 @@ public sealed class AccessControlStore(NpgsqlDataSource dataSource, IPasswordHas
                         SELECT 1 FROM clubcrm.user_roles AS ur
                         JOIN clubcrm.roles AS role ON role.id = ur.role_id AND role.is_active
                         WHERE ur.user_id = user_record.id AND role.name = 'Super Administrator') THEN true
-                    WHEN @module IN ('members', 'memberships', 'payments-finance', 'rewards', 'member-engagement')
+                    WHEN @module IN ('members', 'memberships', 'payments-finance', 'rewards', 'member-engagement', 'campaigns')
                       AND user_record.restrict_to_assigned_venues THEN false
                     WHEN @action IN ('delete', 'manage') AND NOT EXISTS (
                         SELECT 1 FROM clubcrm.user_roles AS ur
@@ -76,7 +76,7 @@ public sealed class AccessControlStore(NpgsqlDataSource dataSource, IPasswordHas
                     SELECT 1 FROM clubcrm.user_roles AS ur
                     JOIN clubcrm.roles AS role ON role.id = ur.role_id AND role.is_active
                     WHERE ur.user_id = user_record.id AND role.name = 'Super Administrator') THEN true
-                WHEN module.slug IN ('members', 'memberships', 'payments-finance', 'rewards', 'member-engagement')
+                WHEN module.slug IN ('members', 'memberships', 'payments-finance', 'rewards', 'member-engagement', 'campaigns')
                   AND user_record.restrict_to_assigned_venues THEN false
                 ELSE COALESCE(override.is_allowed,
                     EXISTS (
