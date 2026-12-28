@@ -25,6 +25,7 @@ var connectionString = PostgresConnectionStringFactory.Create(builder.Configurat
 var databaseConnection = new NpgsqlConnectionStringBuilder(connectionString);
 var dataSource = NpgsqlDataSource.Create(connectionString);
 var dataProtectionEncryptionKey = builder.Configuration["CLUBNEX_DATA_PROTECTION_KEY"];
+var dataProtectionTable = builder.Configuration["CLUBNEX_DATA_PROTECTION_TABLE"];
 
 builder.Services.AddControllersWithViews(options => options.Filters.AddService<PermissionAuthorizationFilter>());
 builder.Services.AddScoped<AccessControlStore>();
@@ -62,7 +63,7 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddSingleton(dataSource);
 builder.Services.AddDataProtection().SetApplicationName("CLUBNEX");
 builder.Services.Configure<KeyManagementOptions>(options =>
-    options.XmlRepository = new PostgresXmlRepository(dataSource, dataProtectionEncryptionKey));
+    options.XmlRepository = new PostgresXmlRepository(dataSource, dataProtectionEncryptionKey, dataProtectionTable));
 builder.Services.AddSingleton<ContactStore>();
 builder.Services.AddSingleton<MemberOperationsStore>();
 builder.Services.AddSingleton<EventTicketStore>();

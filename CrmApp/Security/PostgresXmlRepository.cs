@@ -15,10 +15,14 @@ public sealed class PostgresXmlRepository : IXmlRepository
     private const string EncryptedPrefix = "enc:v1:";
     private readonly NpgsqlDataSource _dataSource;
     private readonly byte[] _encryptionKey;
+    private readonly string _tableName;
 
-    public PostgresXmlRepository(NpgsqlDataSource dataSource, string? encryptionKey)
+    public PostgresXmlRepository(NpgsqlDataSource dataSource, string? encryptionKey, string? tableName)
     {
         _dataSource = dataSource;
+        _tableName = string.IsNullOrWhiteSpace(tableName) ? "clubcrm.data_protection_keys" : tableName.Trim();
+        if (_tableName is not ("clubcrm.data_protection_keys" or "clubcrm.data_protection_keys_preview"))
+            throw new InvalidOperationException("CLUBNEX_DATA_PROTECTION_TABLE must be a supported key-ring table.");
         if (string.IsNullOrWhiteSpace(encryptionKey))
             throw new InvalidOperationException("CLUBNEX_DATA_PROTECTION_KEY must be configured.");
 
@@ -40,7 +44,7 @@ public sealed class PostgresXmlRepository : IXmlRepository
         var rows = new List<(string FriendlyName, string XmlData)>();
         using (var connection = _dataSource.OpenConnection())
         using (var command = new NpgsqlCommand(
-            "SELECT friendly_name, xml_data FROM clubcrm.data_protection_keys ORDER BY updated_at, friendly_name",
+            $"SELECT friendly_name, xml_data FROM {_tableName} ORDER BY updated_at, friendly_name",
             connection))
         using (var reader = command.ExecuteReader())
         {
@@ -76,8 +80,8 @@ public sealed class PostgresXmlRepository : IXmlRepository
     {
         var encrypted = EncryptedPrefix + Encrypt(xml);
         using var connection = _dataSource.OpenConnection();
-        using var command = new NpgsqlCommand("""
-            INSERT INTO clubcrm.data_protection_keys (friendly_name, xml_data, updated_at)
+        using var command = new NpgsqlCommand($"""
+            INSERT INTO {_tableName} (friendly_name, xml_data, updated_at)
             VALUES (@friendly_name, @xml_data, now())
             ON CONFLICT (friendly_name) DO UPDATE
             SET xml_data = EXCLUDED.xml_data, updated_at = now()
