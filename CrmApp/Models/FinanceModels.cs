@@ -22,3 +22,4 @@ public sealed class ExpenseInput
  public DateOnly ExpenseDate {get;set;}=DateOnly.FromDateTime(DateTime.Today);
  [StringLength(100)] public string? Reference {get;set;}
 }
+public sealed record FinanceVenueOption(Guid Id,string Name);

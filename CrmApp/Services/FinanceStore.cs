@@ -40,4 +40,3 @@ public sealed class FinanceStore(NpgsqlDataSource dataSource)
  }
  private static void Scope(NpgsqlCommand q,VenueAccessScope s){q.Parameters.AddWithValue("restricted",s.IsRestricted);q.Parameters.AddWithValue("venues",s.AllowedVenueNames.ToArray());}
 }
-public sealed record FinanceVenueOption(Guid Id,string Name);
