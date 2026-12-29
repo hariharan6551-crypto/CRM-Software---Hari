@@ -27,6 +27,12 @@ public sealed class DashboardViewModel
     public bool CanViewGaming { get; init; }
     public bool CanViewRewards { get; init; }
     public bool CanViewEvents { get; init; }
+    public bool CanViewCampaigns { get; init; }
+    public bool CanViewPromotions { get; init; }
+    public long TotalCampaigns { get; init; }
+    public long PublishedCampaigns { get; init; }
+    public long TotalPromotions { get; init; }
+    public long ActivePromotions { get; init; }
     public DateTimeOffset LastUpdatedUtc { get; init; }
     public IReadOnlyList<DashboardTransaction> RecentTransactions { get; init; } = [];
     public IReadOnlyList<ModuleRecord> UpcomingEvents { get; init; } = [];
@@ -40,6 +46,9 @@ public sealed record DashboardCategoryCount(string Category, long Count);
 
 public sealed record DashboardVenueOccupancy(string Venue, int? Capacity, long CurrentOccupancy,
     long VisitorsToday, decimal? OccupancyPercent);
+
+public sealed record DashboardMarketingSummary(long TotalCampaigns, long PublishedCampaigns,
+    long TotalPromotions, long ActivePromotions);
 
 public sealed record DashboardTransaction(
     DateTimeOffset CreatedAt,

@@ -18,12 +18,14 @@ public class HomeController(DashboardStore dashboardStore, AccessControlStore ac
             accessControlStore.IsAuthorizedAsync(userId, "gaming-stations", "view", cancellationToken),
             accessControlStore.IsAuthorizedAsync(userId, "rewards", "view", cancellationToken),
             accessControlStore.IsAuthorizedAsync(userId, "tickets-events", "view", cancellationToken),
-            accessControlStore.IsAuthorizedAsync(userId, "venues", "view", cancellationToken)
+            accessControlStore.IsAuthorizedAsync(userId, "venues", "view", cancellationToken),
+            accessControlStore.IsAuthorizedAsync(userId, "campaigns", "view", cancellationToken),
+            accessControlStore.IsAuthorizedAsync(userId, "promotions", "view", cancellationToken)
         };
         var permissions = await Task.WhenAll(checks);
         var venueScope = await accessControlStore.GetVenueScopeAsync(userId, cancellationToken);
         var dashboard = await dashboardStore.GetAsync(permissions[0], permissions[1], permissions[2],
-            permissions[3], permissions[4], permissions[5], cancellationToken, venueScope, permissions[6]);
+            permissions[3], permissions[4], permissions[5], cancellationToken, venueScope, permissions[6], permissions[7], permissions[8]);
         ViewBag.ActiveSection = string.IsNullOrWhiteSpace(section) ? "Overview" : section;
         return View(dashboard);
     }

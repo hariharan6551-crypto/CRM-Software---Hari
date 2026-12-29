@@ -68,6 +68,8 @@
                 <article class="dashboard-card kpi-card"><span class="kpi-icon sky">▥</span><span>Expiring Renewals</span><strong>@(Model.CanViewMemberships ? Model.ExpiringMembers.ToString("N0") : "Restricted")</strong><small class="positive">Next 30 days</small></article>
                 <article class="dashboard-card kpi-card"><span class="kpi-icon green">🎮</span><span>Stations Online</span><strong>@(Model.CanViewGaming ? Model.MachinesOnline.ToString("N0") : "Restricted")</strong><small class="positive">Live machine status</small></article>
                 <article class="dashboard-card kpi-card"><span class="kpi-icon sky">♧</span><span>Guest & Visitor Entries</span><strong>@(Model.CanViewVenueAccess ? Model.VisitorsToday.ToString("N0") : "Restricted")</strong><small>Today · PostgreSQL live count</small></article>
+                <article class="dashboard-card kpi-card"><span class="kpi-icon blue">CMP</span><span>Campaigns</span><strong>@(Model.CanViewCampaigns ? Model.TotalCampaigns.ToString("N0") : "Restricted")</strong><small>@(Model.CanViewCampaigns ? $"{Model.PublishedCampaigns:N0} published" : "Permission restricted") · PostgreSQL</small></article>
+                <article class="dashboard-card kpi-card"><span class="kpi-icon mint">PRM</span><span>Promotions</span><strong>@(Model.CanViewPromotions ? Model.TotalPromotions.ToString("N0") : "Restricted")</strong><small>@(Model.CanViewPromotions ? $"{Model.ActivePromotions:N0} currently active" : "Permission restricted") · PostgreSQL</small></article>
             </section>
 
             <section class="dashboard-charts" aria-label="Live business charts">

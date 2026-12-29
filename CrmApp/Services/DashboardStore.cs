@@ -9,7 +9,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
     public async Task<DashboardViewModel> GetAsync(bool canViewMembers, bool canViewMemberships,
         bool canViewFinancialData, bool canViewGaming, bool canViewRewards, bool canViewEvents,
         CancellationToken cancellationToken = default, VenueAccessScope? venueScope = null,
-        bool canViewVenueAccess = false)
+        bool canViewVenueAccess = false, bool canViewCampaigns = false, bool canViewPromotions = false)
     {
         long totalMembers;
         long activeMembers;
@@ -111,9 +111,12 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
         var occupancyTask = canViewVenueAccess
             ? GetVenueOccupancyAsync(venueScope, cancellationToken)
             : Task.FromResult<IReadOnlyList<DashboardVenueOccupancy>>([]);
+        var marketingTask = canViewCampaigns || canViewPromotions
+            ? GetMarketingSummaryAsync(canViewCampaigns, canViewPromotions, venueScope, cancellationToken)
+            : Task.FromResult(new DashboardMarketingSummary(0, 0, 0, 0));
 
         await Task.WhenAll(revenueTask, recentTransactionsTask, upcomingEventsTask,
-            paymentTrendTask, sessionTrendTask, membershipBreakdownTask, occupancyTask);
+            paymentTrendTask, sessionTrendTask, membershipBreakdownTask, occupancyTask, marketingTask);
         var (revenueByCurrency, paymentsMissingCurrency) = await revenueTask;
         var recentTransactions = await recentTransactionsTask;
         var upcomingEvents = await upcomingEventsTask;
@@ -121,6 +124,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
         var sessionTrend = await sessionTrendTask;
         var membershipBreakdown = await membershipBreakdownTask;
         var venueOccupancy = await occupancyTask;
+        var marketingSummary = await marketingTask;
         return new DashboardViewModel
         {
             TotalMembers = canViewScopedMembers ? totalMembers : 0,
@@ -148,10 +152,68 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
             CanViewGaming = canViewGaming,
             CanViewRewards = canViewRewards,
             CanViewEvents = canViewEvents,
+            CanViewCampaigns = canViewCampaigns,
+            CanViewPromotions = canViewPromotions,
+            TotalCampaigns = marketingSummary.TotalCampaigns,
+            PublishedCampaigns = marketingSummary.PublishedCampaigns,
+            TotalPromotions = marketingSummary.TotalPromotions,
+            ActivePromotions = marketingSummary.ActivePromotions,
             LastUpdatedUtc = DateTimeOffset.UtcNow,
             RecentTransactions = canViewFinancialData ? recentTransactions : [],
             UpcomingEvents = canViewEvents ? upcomingEvents : []
         };
+    }
+
+
+    private async Task<DashboardMarketingSummary> GetMarketingSummaryAsync(
+        bool canViewCampaigns, bool canViewPromotions, VenueAccessScope? venueScope,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            SELECT
+                CASE WHEN @can_view_campaigns THEN (
+                    SELECT count(*) FROM clubcrm.campaigns AS campaign
+                    WHERE (@venue_restricted = false OR campaign.venue_id IS NULL OR EXISTS (
+                        SELECT 1 FROM clubcrm.venues AS venue
+                        WHERE venue.id = campaign.venue_id AND venue.name = ANY(@allowed_venues))))
+                ELSE 0 END,
+                CASE WHEN @can_view_campaigns THEN (
+                    SELECT count(*) FROM clubcrm.campaigns AS campaign
+                    WHERE campaign.status = 'Published'
+                      AND (@venue_restricted = false OR campaign.venue_id IS NULL OR EXISTS (
+                        SELECT 1 FROM clubcrm.venues AS venue
+                        WHERE venue.id = campaign.venue_id AND venue.name = ANY(@allowed_venues))))
+                ELSE 0 END,
+                CASE WHEN @can_view_promotions THEN (
+                    SELECT count(*) FROM clubcrm.promotions AS promotion
+                    WHERE (@venue_restricted = false OR promotion.venue_id IS NULL OR EXISTS (
+                        SELECT 1 FROM clubcrm.venues AS venue
+                        WHERE venue.id = promotion.venue_id AND venue.name = ANY(@allowed_venues))))
+                ELSE 0 END,
+                CASE WHEN @can_view_promotions THEN (
+                    SELECT count(*) FROM clubcrm.promotions AS promotion
+                    WHERE promotion.is_enabled = true AND promotion.status = 'Active'
+                      AND (promotion.starts_at IS NULL OR promotion.starts_at <= now())
+                      AND (promotion.ends_at IS NULL OR promotion.ends_at >= now())
+                      AND (@venue_restricted = false OR promotion.venue_id IS NULL OR EXISTS (
+                        SELECT 1 FROM clubcrm.venues AS venue
+                        WHERE venue.id = promotion.venue_id AND venue.name = ANY(@allowed_venues))))
+                ELSE 0 END;
+            """, connection);
+        command.Parameters.AddWithValue("can_view_campaigns", canViewCampaigns);
+        command.Parameters.AddWithValue("can_view_promotions", canViewPromotions);
+        command.Parameters.AddWithValue("venue_restricted", venueScope?.IsRestricted ?? false);
+        command.Parameters.AddWithValue("allowed_venues", NpgsqlDbType.Array | NpgsqlDbType.Varchar,
+            venueScope?.AllowedVenueNames.ToArray() ?? []);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken))
+        {
+            throw new InvalidOperationException("The PostgreSQL marketing dashboard query returned no row.");
+        }
+
+        return new DashboardMarketingSummary(reader.GetInt64(0), reader.GetInt64(1),
+            reader.GetInt64(2), reader.GetInt64(3));
     }
 
     private async Task<IReadOnlyList<DashboardVenueOccupancy>> GetVenueOccupancyAsync(
