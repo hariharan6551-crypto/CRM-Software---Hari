@@ -23,9 +23,17 @@ public class HomeController(DashboardStore dashboardStore, AccessControlStore ac
             accessControlStore.IsAuthorizedAsync(userId, "promotions", "view", cancellationToken)
         };
         var permissions = await Task.WhenAll(checks);
+        var moduleSlugs = ClubModuleCatalog.All
+            .Where(module => module.Slug != "system-monitoring")
+            .Select(module => module.Slug)
+            .ToArray();
+        var modulePermissionChecks = moduleSlugs.Select(slug =>
+            accessControlStore.IsAuthorizedAsync(userId, slug, "view", cancellationToken));
+        var modulePermissions = await Task.WhenAll(modulePermissionChecks);
+        var visibleModuleSlugs = moduleSlugs.Where((_, index) => modulePermissions[index]).ToArray();
         var venueScope = await accessControlStore.GetVenueScopeAsync(userId, cancellationToken);
         var dashboard = await dashboardStore.GetAsync(permissions[0], permissions[1], permissions[2],
-            permissions[3], permissions[4], permissions[5], cancellationToken, venueScope, permissions[6], permissions[7], permissions[8]);
+            permissions[3], permissions[4], permissions[5], cancellationToken, venueScope, permissions[6], permissions[7], permissions[8], visibleModuleSlugs);
         ViewBag.ActiveSection = string.IsNullOrWhiteSpace(section) ? "Overview" : section;
         return View(dashboard);
     }
