@@ -48,6 +48,15 @@
         </div>
     </div>
 
+    <nav class="mb-3" aria-label="Dashboard data set">
+        <a class="btn btn-sm @(ViewBag.ShowTestData == true ? "btn-outline-primary" : "btn-primary")" asp-controller="Home" asp-action="Index">LIVE data</a>
+        <a class="btn btn-sm @(ViewBag.ShowTestData == true ? "btn-warning" : "btn-outline-warning")" asp-controller="Home" asp-action="Index" asp-route-data="test">TEST data</a>
+    </nav>
+    @if (ViewBag.ShowTestData == true)
+    {
+        <div class="alert alert-warning" role="status"><strong>TEST VIEW.</strong> Member, payment, station and module figures below come from synthetic records, not real business. Campaign and promotion totals are not split by data set.</div>
+    }
+
     <header class="overview-heading"><div><h1>Enterprise Overview</h1><p>Welcome back, @User.Identity?.Name! Here’s what’s happening across your Club.</p></div><div class="live-state"><i class="live-dot"></i>PostgreSQL connected<small>Refreshed @Model.LastUpdatedUtc.ToLocalTime().ToString("dd MMM yyyy, h:mm tt")</small></div></header>
 
     @if (Model.CanViewMembers && Model.TestMembers > 0)

@@ -7,7 +7,7 @@ namespace CrmApp.Controllers;
 
 public class HomeController(DashboardStore dashboardStore, AccessControlStore accessControlStore) : Controller
 {
-    public async Task<IActionResult> Index(string? section, CancellationToken cancellationToken)
+    public async Task<IActionResult> Index(string? section, CancellationToken cancellationToken, string? data = null)
     {
         var userId = Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
         var checks = new[]
@@ -32,9 +32,12 @@ public class HomeController(DashboardStore dashboardStore, AccessControlStore ac
         var modulePermissions = await Task.WhenAll(modulePermissionChecks);
         var visibleModuleSlugs = moduleSlugs.Where((_, index) => modulePermissions[index]).ToArray();
         var venueScope = await accessControlStore.GetVenueScopeAsync(userId, cancellationToken);
-        var dashboard = await dashboardStore.GetAsync(permissions[0], permissions[1], permissions[2],
+        var showTestData = string.Equals(data, "test", StringComparison.OrdinalIgnoreCase);
+        var store = showTestData ? dashboardStore.ForTestData() : dashboardStore;
+        var dashboard = await store.GetAsync(permissions[0], permissions[1], permissions[2],
             permissions[3], permissions[4], permissions[5], cancellationToken, venueScope, permissions[6], permissions[7], permissions[8], visibleModuleSlugs);
         ViewBag.ActiveSection = string.IsNullOrWhiteSpace(section) ? "Overview" : section;
+        ViewBag.ShowTestData = showTestData;
         return View(dashboard);
     }
 

@@ -6,6 +6,12 @@ namespace CrmApp.Services;
 
 public sealed class DashboardStore(NpgsqlDataSource dataSource)
 {
+    private bool testData;
+    private string RecordStatus => testData ? "TEST" : "LIVE";
+
+    // A separate instance keeps the registered singleton on LIVE data.
+    public DashboardStore ForTestData() => new(dataSource) { testData = true };
+
     public async Task<DashboardViewModel> GetAsync(bool canViewMembers, bool canViewMemberships,
         bool canViewFinancialData, bool canViewGaming, bool canViewRewards, bool canViewEvents,
         CancellationToken cancellationToken = default, VenueAccessScope? venueScope = null,
@@ -28,41 +34,42 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
         {
             await using var command = new NpgsqlCommand("""
                 SELECT
-                    CASE WHEN @can_view_members THEN (SELECT count(*) FROM clubcrm.members WHERE record_status = 'LIVE') ELSE 0 END,
+                    CASE WHEN @can_view_members THEN (SELECT count(*) FROM clubcrm.members WHERE record_status = @record_status) ELSE 0 END,
                     CASE WHEN @can_view_memberships THEN (SELECT count(*) FROM clubcrm.memberships AS membership
-                     JOIN clubcrm.members AS member ON member.id = membership.member_id AND member.record_status = 'LIVE'
+                     JOIN clubcrm.members AS member ON member.id = membership.member_id AND member.record_status = @record_status
                      WHERE membership.status IN ('Active', 'Expiring Soon')
                        AND membership.expires_at > now() + interval '30 days'
                        AND member.membership_status NOT IN ('Inactive', 'Suspended', 'Self-Excluded', 'Partial-Excluded')) ELSE 0 END,
                     CASE WHEN @can_view_memberships THEN (SELECT count(*) FROM clubcrm.memberships AS membership
-                     JOIN clubcrm.members AS member ON member.id = membership.member_id AND member.record_status = 'LIVE'
+                     JOIN clubcrm.members AS member ON member.id = membership.member_id AND member.record_status = @record_status
                      WHERE membership.status IN ('Active', 'Expiring Soon')
                        AND membership.expires_at > now()
                        AND membership.expires_at <= now() + interval '30 days'
                        AND member.membership_status NOT IN ('Inactive', 'Suspended', 'Self-Excluded', 'Partial-Excluded')) ELSE 0 END,
                     CASE WHEN @can_view_memberships THEN (SELECT count(*) FROM clubcrm.memberships AS membership
-                     JOIN clubcrm.members AS member ON member.id = membership.member_id AND member.record_status = 'LIVE'
+                     JOIN clubcrm.members AS member ON member.id = membership.member_id AND member.record_status = @record_status
                      WHERE (membership.status = 'Expired' OR membership.expires_at <= now())
                        AND member.membership_status NOT IN ('Inactive', 'Suspended', 'Self-Excluded', 'Partial-Excluded')) ELSE 0 END,
                     CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_activities AS activity
                      LEFT JOIN clubcrm.gaming_machines AS station ON station.id = activity.machine_id
                      WHERE activity.started_at >= date_trunc('day', now())
-                       AND (activity.member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = activity.member_id AND member.record_status = 'LIVE'))
+                       AND (activity.member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = activity.member_id AND member.record_status = @record_status))
                        AND (@venue_restricted = false OR station.venue = ANY(@allowed_venues))) ELSE 0 END,
                     CASE WHEN @can_view_rewards THEN (SELECT COALESCE(sum(points_change), 0)
                      FROM clubcrm.loyalty_transactions AS loyalty
-                     JOIN clubcrm.members AS member ON member.id = loyalty.member_id AND member.record_status = 'LIVE'
+                     JOIN clubcrm.members AS member ON member.id = loyalty.member_id AND member.record_status = @record_status
                      WHERE loyalty.points_change > 0) ELSE 0 END,
-                    CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'Online' AND station.machine_number NOT LIKE 'TEST-%'
+                    CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'Online' AND (station.machine_number LIKE 'TEST-%') = @test_data
                        AND (@venue_restricted = false OR station.venue = ANY(@allowed_venues))) ELSE 0 END,
-                    CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'In Use' AND station.machine_number NOT LIKE 'TEST-%'
+                    CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'In Use' AND (station.machine_number LIKE 'TEST-%') = @test_data
                        AND (@venue_restricted = false OR station.venue = ANY(@allowed_venues))) ELSE 0 END,
-                    CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'Maintenance' AND station.machine_number NOT LIKE 'TEST-%'
+                    CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'Maintenance' AND (station.machine_number LIKE 'TEST-%') = @test_data
                        AND (@venue_restricted = false OR station.venue = ANY(@allowed_venues))) ELSE 0 END,
-                    CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'Offline' AND station.machine_number NOT LIKE 'TEST-%'
+                    CASE WHEN @can_view_gaming THEN (SELECT count(*) FROM clubcrm.gaming_machines AS station WHERE station.status = 'Offline' AND (station.machine_number LIKE 'TEST-%') = @test_data
                        AND (@venue_restricted = false OR station.venue = ANY(@allowed_venues))) ELSE 0 END,
                     CASE WHEN @can_view_members THEN (SELECT count(*) FROM clubcrm.members WHERE record_status = 'TEST') ELSE 0 END;
                 """, connection);
+            AddMode(command);
             command.Parameters.AddWithValue("can_view_members", canViewMembers && !(venueScope?.IsRestricted ?? false));
             command.Parameters.AddWithValue("can_view_memberships", canViewMemberships && !(venueScope?.IsRestricted ?? false));
             command.Parameters.AddWithValue("can_view_rewards", canViewRewards && !(venueScope?.IsRestricted ?? false));
@@ -181,13 +188,14 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
             SELECT module_slug, count(*)
             FROM clubcrm.club_module_records
             WHERE module_slug = ANY(@visible_modules)
-              AND name NOT LIKE 'TEST %'
+              AND (name LIKE 'TEST %') = @test_data
               AND (@venue_restricted = false OR
                    (module_slug = 'venues' AND name = ANY(@allowed_venues)) OR
                    (module_slug <> 'venues' AND venue = ANY(@allowed_venues)))
             GROUP BY module_slug
             ORDER BY module_slug;
             """, connection);
+        AddMode(command);
         command.Parameters.AddWithValue("visible_modules", NpgsqlDbType.Array | NpgsqlDbType.Varchar,
             visibleModuleSlugs.ToArray());
         command.Parameters.AddWithValue("venue_restricted", venueScope?.IsRestricted ?? false);
@@ -236,6 +244,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
                         WHERE venue.id = promotion.venue_id AND venue.name = ANY(@allowed_venues))))
                 ELSE 0 END;
             """, connection);
+        AddMode(command);
         command.Parameters.AddWithValue("can_view_campaigns", canViewCampaigns);
         command.Parameters.AddWithValue("can_view_promotions", canViewPromotions);
         command.Parameters.AddWithValue("venue_restricted", venueScope?.IsRestricted ?? false);
@@ -265,12 +274,13 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
                    ELSE NULL END
             FROM clubcrm.venues AS venue
             LEFT JOIN clubcrm.venue_entries AS entry ON entry.venue_id = venue.id
-              AND (entry.member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = entry.member_id AND member.record_status = 'LIVE'))
-              AND (entry.host_member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members host WHERE host.id = entry.host_member_id AND host.record_status = 'LIVE'))
+              AND (entry.member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = entry.member_id AND member.record_status = @record_status))
+              AND (entry.host_member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members host WHERE host.id = entry.host_member_id AND host.record_status = @record_status))
             WHERE venue.is_active AND (@restricted = false OR venue.name = ANY(@allowed_venues))
             GROUP BY venue.id, venue.name, venue.max_capacity
             ORDER BY venue.name;
             """, connection);
+        AddMode(command);
         command.Parameters.AddWithValue("restricted", venueScope?.IsRestricted ?? false);
         command.Parameters.AddWithValue("allowed_venues", venueScope?.AllowedVenueNames.ToArray() ?? []);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -293,10 +303,11 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
               ON payment.created_at >= days.day
              AND payment.created_at < days.day + interval '1 day'
              AND payment.status = 'Completed'
-             AND (payment.member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = payment.member_id AND member.record_status = 'LIVE'))
+             AND (payment.member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = payment.member_id AND member.record_status = @record_status))
             GROUP BY days.day
             ORDER BY days.day;
             """, connection);
+        AddMode(command);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         var points = new List<DashboardDayCount>(7);
         while (await reader.ReadAsync(cancellationToken))
@@ -317,13 +328,14 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
             LEFT JOIN clubcrm.gaming_activities AS activity
               ON activity.started_at >= days.day
              AND activity.started_at < days.day + interval '1 day'
-             AND (activity.member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = activity.member_id AND member.record_status = 'LIVE'))
+             AND (activity.member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = activity.member_id AND member.record_status = @record_status))
              AND (@venue_restricted = false OR EXISTS (
                  SELECT 1 FROM clubcrm.gaming_machines AS station
                  WHERE station.id = activity.machine_id AND station.venue = ANY(@allowed_venues)))
             GROUP BY days.day
             ORDER BY days.day;
             """, connection);
+        AddMode(command);
         command.Parameters.AddWithValue("venue_restricted", venueScope?.IsRestricted ?? false);
         command.Parameters.AddWithValue("allowed_venues", NpgsqlDbType.Array | NpgsqlDbType.Varchar,
             venueScope?.AllowedVenueNames.ToArray() ?? []);
@@ -354,7 +366,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
                 END AS status_category
                 FROM clubcrm.memberships AS membership
                 JOIN clubcrm.members AS member ON member.id = membership.member_id
-                WHERE member.record_status = 'LIVE'
+                WHERE member.record_status = @record_status
             ) AS live_memberships
             GROUP BY status_category
             ORDER BY CASE status_category
@@ -362,6 +374,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
                 WHEN 'Inactive' THEN 4 WHEN 'Suspended' THEN 5
                 WHEN 'Self-Excluded' THEN 6 WHEN 'Partial-Excluded' THEN 7 WHEN 'Cancelled' THEN 8 ELSE 9 END;
             """, connection);
+        AddMode(command);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         var categories = new List<DashboardCategoryCount>();
         while (await reader.ReadAsync(cancellationToken))
@@ -382,10 +395,11 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
             FROM clubcrm.payment_transactions
             WHERE status = 'Completed' AND currency_code IS NOT NULL
               AND created_at >= date_trunc('month', now())
-              AND (member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = payment_transactions.member_id AND member.record_status = 'LIVE'))
+              AND (member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = payment_transactions.member_id AND member.record_status = @record_status))
             GROUP BY currency_code
             ORDER BY currency_code;
             """, connection);
+        AddMode(command);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         var revenue = new List<CurrencyRevenueSummary>();
         while (await reader.ReadAsync(cancellationToken))
@@ -398,8 +412,9 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
             SELECT count(*) FROM clubcrm.payment_transactions
             WHERE status = 'Completed' AND currency_code IS NULL
               AND created_at >= date_trunc('month', now())
-              AND (member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = payment_transactions.member_id AND member.record_status = 'LIVE'));
+              AND (member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = payment_transactions.member_id AND member.record_status = @record_status));
             """, connection);
+        AddMode(missingCurrencyCommand);
         var missingCurrency = (long)(await missingCurrencyCommand.ExecuteScalarAsync(cancellationToken) ?? 0L);
         return (revenue, missingCurrency);
     }
@@ -411,11 +426,12 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
             SELECT p.created_at, COALESCE(m.full_name, 'Unassigned'), p.transaction_type,
                    p.amount, p.currency_code, p.status
             FROM clubcrm.payment_transactions p
-            LEFT JOIN clubcrm.members m ON m.id = p.member_id AND m.record_status = 'LIVE'
+            LEFT JOIN clubcrm.members m ON m.id = p.member_id AND m.record_status = @record_status
             WHERE p.member_id IS NULL OR m.id IS NOT NULL
             ORDER BY p.created_at DESC
             LIMIT 8;
             """, connection);
+        AddMode(command);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         var transactions = new List<DashboardTransaction>();
         while (await reader.ReadAsync(cancellationToken))
@@ -438,11 +454,12 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
         await using var command = new NpgsqlCommand("""
             SELECT id, name, description, status, venue, scheduled_at, amount, created_at
             FROM clubcrm.club_module_records
-            WHERE module_slug = 'tickets-events' AND scheduled_at >= now() AND name NOT LIKE 'TEST %' AND name NOT LIKE 'TEST %'
+            WHERE module_slug = 'tickets-events' AND scheduled_at >= now() AND (name LIKE 'TEST %') = @test_data AND (name LIKE 'TEST %') = @test_data
               AND (@venue_restricted = false OR venue = ANY(@allowed_venues))
             ORDER BY scheduled_at
             LIMIT 5;
             """, connection);
+        AddMode(command);
         command.Parameters.AddWithValue("venue_restricted", venueScope?.IsRestricted ?? false);
         command.Parameters.AddWithValue("allowed_venues", NpgsqlDbType.Array | NpgsqlDbType.Varchar,
             venueScope?.AllowedVenueNames.ToArray() ?? []);
@@ -464,5 +481,10 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
         }
 
         return events;
+    }
+    private void AddMode(NpgsqlCommand command)
+    {
+        command.Parameters.AddWithValue("record_status", RecordStatus);
+        command.Parameters.AddWithValue("test_data", testData);
     }
 }
