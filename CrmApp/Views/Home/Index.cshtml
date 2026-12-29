@@ -72,6 +72,32 @@
                 <article class="dashboard-card kpi-card"><span class="kpi-icon mint">PRM</span><span>Promotions</span><strong>@(Model.CanViewPromotions ? Model.TotalPromotions.ToString("N0") : "Restricted")</strong><small>@(Model.CanViewPromotions ? $"{Model.ActivePromotions:N0} currently active" : "Permission restricted") · PostgreSQL</small></article>
             </section>
 
+
+            <section class="dashboard-card panel-card mb-3" aria-label="Live module record summary">
+                <div class="panel-heading"><h2><span class="panel-icon blue">▦</span>Module Records</h2><span class="chart-kind">Live database records · TEST rows excluded</span></div>
+                @if (Model.ModuleRecordSummaries.Count == 0)
+                {
+                    <p class="small text-secondary mb-0">No live module-register records are available within your permissions and venue access.</p>
+                }
+                else
+                {
+                    <div class="row g-2">
+                        @foreach (var item in Model.ModuleRecordSummaries)
+                        {
+                            var module = ClubModuleCatalog.Find(item.ModuleSlug);
+                            if (module is not null)
+                            {
+                                <div class="col-6 col-md-4 col-xl-3">
+                                    <a class="module-stat d-flex justify-content-between align-items-center text-decoration-none h-100" asp-controller="Modules" asp-action="Index" asp-route-moduleSlug="@item.ModuleSlug">
+                                        <span>@module.Title</span><strong>@item.Count.ToString("N0")</strong>
+                                    </a>
+                                </div>
+                            }
+                        }
+                    </div>
+                }
+            </section>
+
             <section class="dashboard-charts" aria-label="Live business charts">
                 <article class="dashboard-card chart-card">
                     <div class="panel-heading"><h2>Completed Payments · 7 Days</h2><span class="chart-kind">Line chart</span></div>
