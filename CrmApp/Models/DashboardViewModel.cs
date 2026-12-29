@@ -33,6 +33,7 @@ public sealed class DashboardViewModel
     public long PublishedCampaigns { get; init; }
     public long TotalPromotions { get; init; }
     public long ActivePromotions { get; init; }
+    public IReadOnlyList<DashboardModuleRecordSummary> ModuleRecordSummaries { get; init; } = [];
     public DateTimeOffset LastUpdatedUtc { get; init; }
     public IReadOnlyList<DashboardTransaction> RecentTransactions { get; init; } = [];
     public IReadOnlyList<ModuleRecord> UpcomingEvents { get; init; } = [];
@@ -57,3 +58,5 @@ public sealed record DashboardTransaction(
     decimal Amount,
     string? CurrencyCode,
     string Status);
+
+public sealed record DashboardModuleRecordSummary(string ModuleSlug, long Count);
