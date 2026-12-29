@@ -9,7 +9,8 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
     public async Task<DashboardViewModel> GetAsync(bool canViewMembers, bool canViewMemberships,
         bool canViewFinancialData, bool canViewGaming, bool canViewRewards, bool canViewEvents,
         CancellationToken cancellationToken = default, VenueAccessScope? venueScope = null,
-        bool canViewVenueAccess = false, bool canViewCampaigns = false, bool canViewPromotions = false)
+        bool canViewVenueAccess = false, bool canViewCampaigns = false, bool canViewPromotions = false,
+        IReadOnlyList<string>? visibleModuleSlugs = null)
     {
         long totalMembers;
         long activeMembers;
@@ -114,9 +115,12 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
         var marketingTask = canViewCampaigns || canViewPromotions
             ? GetMarketingSummaryAsync(canViewCampaigns, canViewPromotions, venueScope, cancellationToken)
             : Task.FromResult(new DashboardMarketingSummary(0, 0, 0, 0));
+        var moduleRecordsTask = visibleModuleSlugs is { Count: > 0 }
+            ? GetModuleRecordSummariesAsync(visibleModuleSlugs, venueScope, cancellationToken)
+            : Task.FromResult<IReadOnlyList<DashboardModuleRecordSummary>>([]);
 
         await Task.WhenAll(revenueTask, recentTransactionsTask, upcomingEventsTask,
-            paymentTrendTask, sessionTrendTask, membershipBreakdownTask, occupancyTask, marketingTask);
+            paymentTrendTask, sessionTrendTask, membershipBreakdownTask, occupancyTask, marketingTask, moduleRecordsTask);
         var (revenueByCurrency, paymentsMissingCurrency) = await revenueTask;
         var recentTransactions = await recentTransactionsTask;
         var upcomingEvents = await upcomingEventsTask;
@@ -125,6 +129,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
         var membershipBreakdown = await membershipBreakdownTask;
         var venueOccupancy = await occupancyTask;
         var marketingSummary = await marketingTask;
+        var moduleRecordSummaries = await moduleRecordsTask;
         return new DashboardViewModel
         {
             TotalMembers = canViewScopedMembers ? totalMembers : 0,
@@ -158,12 +163,42 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
             PublishedCampaigns = marketingSummary.PublishedCampaigns,
             TotalPromotions = marketingSummary.TotalPromotions,
             ActivePromotions = marketingSummary.ActivePromotions,
+            ModuleRecordSummaries = moduleRecordSummaries,
             LastUpdatedUtc = DateTimeOffset.UtcNow,
             RecentTransactions = canViewFinancialData ? recentTransactions : [],
             UpcomingEvents = canViewEvents ? upcomingEvents : []
         };
     }
 
+
+
+    private async Task<IReadOnlyList<DashboardModuleRecordSummary>> GetModuleRecordSummariesAsync(
+        IReadOnlyList<string> visibleModuleSlugs, VenueAccessScope? venueScope,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            SELECT module_slug, count(*)
+            FROM clubcrm.club_module_records
+            WHERE module_slug = ANY(@visible_modules)
+              AND name NOT LIKE 'TEST %'
+              AND (@venue_restricted = false OR
+                   (module_slug = 'venues' AND name = ANY(@allowed_venues)) OR
+                   (module_slug <> 'venues' AND venue = ANY(@allowed_venues)))
+            GROUP BY module_slug
+            ORDER BY module_slug;
+            """, connection);
+        command.Parameters.AddWithValue("visible_modules", NpgsqlDbType.Array | NpgsqlDbType.Varchar,
+            visibleModuleSlugs.ToArray());
+        command.Parameters.AddWithValue("venue_restricted", venueScope?.IsRestricted ?? false);
+        command.Parameters.AddWithValue("allowed_venues", NpgsqlDbType.Array | NpgsqlDbType.Varchar,
+            venueScope?.AllowedVenueNames.ToArray() ?? []);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var summaries = new List<DashboardModuleRecordSummary>();
+        while (await reader.ReadAsync(cancellationToken))
+            summaries.Add(new DashboardModuleRecordSummary(reader.GetString(0), reader.GetInt64(1)));
+        return summaries;
+    }
 
     private async Task<DashboardMarketingSummary> GetMarketingSummaryAsync(
         bool canViewCampaigns, bool canViewPromotions, VenueAccessScope? venueScope,
