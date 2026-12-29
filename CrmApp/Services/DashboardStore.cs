@@ -395,7 +395,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
             FROM clubcrm.payment_transactions
             WHERE status = 'Completed' AND currency_code IS NOT NULL
               AND created_at >= date_trunc('month', now())
-              AND (member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = payment_transactions.member_id AND member.record_status = @record_status))
+              AND ((member_id IS NULL AND COALESCE(metadata->>'classification', 'LIVE') = @record_status) OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = payment_transactions.member_id AND member.record_status = @record_status))
             GROUP BY currency_code
             ORDER BY currency_code;
             """, connection);
@@ -412,7 +412,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
             SELECT count(*) FROM clubcrm.payment_transactions
             WHERE status = 'Completed' AND currency_code IS NULL
               AND created_at >= date_trunc('month', now())
-              AND (member_id IS NULL OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = payment_transactions.member_id AND member.record_status = @record_status));
+              AND ((member_id IS NULL AND COALESCE(metadata->>'classification', 'LIVE') = @record_status) OR EXISTS (SELECT 1 FROM clubcrm.members member WHERE member.id = payment_transactions.member_id AND member.record_status = @record_status));
             """, connection);
         AddMode(missingCurrencyCommand);
         var missingCurrency = (long)(await missingCurrencyCommand.ExecuteScalarAsync(cancellationToken) ?? 0L);
@@ -427,7 +427,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
                    p.amount, p.currency_code, p.status
             FROM clubcrm.payment_transactions p
             LEFT JOIN clubcrm.members m ON m.id = p.member_id AND m.record_status = @record_status
-            WHERE p.member_id IS NULL OR m.id IS NOT NULL
+            WHERE (p.member_id IS NULL AND COALESCE(p.metadata->>'classification', 'LIVE') = @record_status) OR m.id IS NOT NULL
             ORDER BY p.created_at DESC
             LIMIT 8;
             """, connection);
@@ -454,7 +454,7 @@ public sealed class DashboardStore(NpgsqlDataSource dataSource)
         await using var command = new NpgsqlCommand("""
             SELECT id, name, description, status, venue, scheduled_at, amount, created_at
             FROM clubcrm.club_module_records
-            WHERE module_slug = 'tickets-events' AND scheduled_at >= now() AND (name LIKE 'TEST %') = @test_data AND (name LIKE 'TEST %') = @test_data
+            WHERE module_slug = 'tickets-events' AND scheduled_at >= now() AND (name LIKE 'TEST %') = @test_data
               AND (@venue_restricted = false OR venue = ANY(@allowed_venues))
             ORDER BY scheduled_at
             LIMIT 5;
